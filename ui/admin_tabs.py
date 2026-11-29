@@ -68,9 +68,14 @@ def total_grades_panel(cfg):
         r = res[1]
         st.success(f"Created {r['file']}: {r['students']} students, sections {', '.join(r['sections'])}.")
         prev = pd.DataFrame(r["preview"])
-        summary = [h for h in r["columns"] if not h.split()[-1].isdigit()]     # averages, single scores, grade
-        show = ["Student ID", "Full Name", "Section"] + summary
-        st.dataframe(prev[[h for h in show if h in prev.columns]], hide_index=True, **ui.wide("dataframe"))
+        show = ["Student ID", "Full Name", "Section"] + r["columns"]       # same columns, same order as the file
+        avg_cols = [h for h in r["columns"] if h.endswith("_avg") or h == tg.WEIGHTED]
+        table = prev.reindex(columns=show)
+        styled = table.style.format(precision=2, na_rep="").set_properties(
+            subset=avg_cols, **{"font-weight": "bold"})
+        st.caption("Preview of All Sections: every score, then the average of each criterion by its counting "
+                   "rule, then the Weighted Grade.")
+        st.dataframe(styled, hide_index=True, **ui.wide("dataframe"))
     if os.path.exists(path(rel)):
         with open(path(rel), "rb") as fh:
             data = fh.read()
