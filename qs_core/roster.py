@@ -274,6 +274,24 @@ def existing_students(course: dict) -> dict:
     return {}
 
 
+def create_missing_workbooks(course: dict) -> list[str]:
+    """Create every course workbook that does not exist yet (e.g. right after a criterion was added), from the
+    template and the current class list: one sheet per section in ascending order, then "All Sections".
+    In criterion workbooks scores are typed in All Sections and the section sheets follow it.
+    Returns the files created (nothing is created when the course has no students yet)."""
+    students = list(existing_students(course).values())
+    if not students:
+        return []
+    created = []
+    for f in cfgmod.course_files(course):
+        if os.path.exists(path(f)):
+            continue
+        kind, comp = _kind_of(course, f)
+        xio.build_workbook(f, kind, course, students, comp=comp)
+        created.append(f)
+    return created
+
+
 def diff_roster(course: dict, roster: pd.DataFrame) -> RosterDiff:
     d = RosterDiff()
     d.missing_files = [f for f in cfgmod.course_files(course) if not os.path.exists(path(f))]

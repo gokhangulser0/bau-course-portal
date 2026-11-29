@@ -54,8 +54,10 @@ TYPE_LABELS = {
 }
 
 # Default workbook names for common components (user example: MCH2008_midterms.xlsx)
-_DEFAULT_WB_SUFFIX = {"midterm": "midterms", "final": "finals", "homework": "homework", "hw": "homework",
-                      "project": "project", "experiment": "experiments"}
+# New criterion workbooks are named <COURSE CODE>_<criterion>.xlsx (e.g. MCH2015_midterm.xlsx). Workbooks that
+# already exist keep the name stored in courses_config.json (e.g. MCH2008_finals.xlsx).
+_DEFAULT_WB_SUFFIX = {"midterm": "midterm", "final": "final", "homework": "homework", "hw": "homework",
+                      "project": "project", "experiment": "experiment"}
 
 # The five standard evaluation criteria and how each one is stored by default
 CRITERIA = {

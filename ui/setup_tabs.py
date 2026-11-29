@@ -162,7 +162,8 @@ def _course_form(cfg, pick, c):
         st.caption("Items = 1 stores one score column (e.g. Midterm); more than one creates numbered columns "
                    "(HW #1 … HW #5). Experiment always has a score and a feedback column per experiment "
                    "(Exp #1, Exp #1 FB …). 'Best N' only applies to the 'Best N of M' rule. Each criterion has its "
-                   "own course-coded workbook (e.g. <CODE>_experiments.xlsx, <CODE>_finals.xlsx); quizzes and "
+                   "own course-coded workbook (<CODE>_<criterion>.xlsx, e.g. MCH2015_midterm.xlsx), created when you "
+                   "save: one sheet per section, then All Sections, where scores are typed. Quizzes and "
                    "experiments can be graded with Claude.")
         custom = [x for x in c["components"] if cfgmod.criterion_of(x) is None]
         if custom:
@@ -183,6 +184,9 @@ def _course_form(cfg, pick, c):
                               for n, (u, w, cnt, rl, bn, ex) in crit_in.items() if u]
                              + [dict(x) for x in c["components"] if cfgmod.criterion_of(x) is None]}
         cfgmod.normalise_course(new, code)
+        for comp in cfgmod.workbook_components(new):
+            if not os.path.exists(path(comp["workbook"])):      # not created yet: use <CODE>_<criterion>.xlsx
+                comp["workbook"] = cfgmod.default_workbook(code, comp)
         problems = cfgmod.validate_course(new)
         hard = [p for p in problems if "weights add up" not in p]
         if hard:
@@ -193,12 +197,24 @@ def _course_form(cfg, pick, c):
             st.warning(p)
         cfg["courses"][code] = new
         cfgmod.save(cfg)
-        ui.refresh()
         msg = f"Saved {code}: {cfgmod.weight_summary(new) or 'no weighted components'}."
         ui.mark_pending(CONFIG_FILE)
+        wb_error = ""
+        try:
+            created = rmod.create_missing_workbooks(new)
+        except Exception as e:  # noqa: BLE001
+            created = []
+            wb_error = f" The new workbooks could not be created: {e}"
+        if created:
+            msg += " Created " + ", ".join(created) + " (one sheet per section, then All Sections)."
+            ui.mark_pending(*[f for f in created if f in cfgmod.published_course_files(new)])
+        elif any(not os.path.exists(path(f)) for f in cfgmod.course_files(new)):
+            msg += (" The criterion workbooks are created as soon as the class list is imported "
+                    "(Rosters -> Semester Import).")
+        ui.refresh()
         if publish:
             st.session_state["cfg_publish"] = f"Course setup: {code}"
-        ui.flash("success", msg)
+        ui.flash("warning" if wb_error else "success", msg + wb_error)
         st.rerun()
 
     if pick == NEW:
@@ -222,12 +238,11 @@ def _workbooks_panel(cfg, pick, c):
             st.info(f"{len(missing)} workbook(s) do not exist yet: {', '.join(missing)}. They can be created now "
                     f"from the current class list ({len(current)} students) with the template formatting.")
             if st.button("Create the missing workbooks", key=f"mk_{pick}"):
-                ros = pd.DataFrame([{k: v[k] for k in ("Student ID", "Full Name", "Section", "Department")}
-                                    for v in current.values()])
                 try:
-                    log = rmod.apply_roster(c, ros)
-                    ui.flash("success", " ".join(l for l in log if l.startswith("Created")) or "Nothing to create.")
-                except ValueError as e:
+                    made = rmod.create_missing_workbooks(c)
+                    ui.mark_pending(*[f for f in made if f in cfgmod.published_course_files(c)])
+                    ui.flash("success", ("Created " + ", ".join(made) + ".") if made else "Nothing to create.")
+                except Exception as e:  # noqa: BLE001
                     ui.flash("error", str(e))
                 ui.refresh()
                 st.rerun()

@@ -65,7 +65,7 @@
       "title": "Introduction to Heat and Fluid Dynamics",
       "term": "2026-2027fall",
       "weeks": 9,
-      "show_standing": true,
+      "show_standing": false,
       "sections": [
         "901",
         "902"
@@ -89,7 +89,7 @@
           "weight": 40.0,
           "type": "single",
           "column": "Midterm",
-          "workbook": "MCH2015_midterms.xlsx",
+          "workbook": "MCH2015_midterm.xlsx",
           "feedback": false
         },
         {
@@ -98,7 +98,7 @@
           "weight": 40.0,
           "type": "single",
           "column": "Final",
-          "workbook": "MCH2015_finals.xlsx",
+          "workbook": "MCH2015_final.xlsx",
           "feedback": false
         }
       ],

@@ -274,3 +274,14 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
 * Quiz (`<COURSE>_grades.xlsx`) and attendance workbooks are filled by the system and are not linked.
 * 28 Nov 2026: `MCH2008_homework.xlsx` and `MCH2008_finals.xlsx` were linked; `MCH2008_midterm.xlsx` (section
   sheets had HW headers, All Sections had only ID + Midterm) was rebuilt from the template with all 81 scores.
+
+## 17. Criterion workbooks are created when the criterion is saved (29 Nov 2026)
+
+* Courses & Criteria -> **Save course** creates every missing course workbook right away
+  (`roster.create_missing_workbooks`) from the current class list: one sheet per section in ascending order,
+  then "All Sections" (scores typed there, section sheets follow it, see section 16).
+* New criterion workbooks are named `<COURSE CODE>_<criterion>.xlsx` (`MCH2015_midterm.xlsx`,
+  `MCH2015_final.xlsx`, `_homework`, `_project`, `_experiment`). A criterion whose workbook does not exist yet
+  gets this name when the course is saved; existing workbooks keep their stored name (e.g. `MCH2008_finals.xlsx`).
+* A course without students yet gets its workbooks with the first class-list import (Rosters -> Semester Import).
+* 29 Nov 2026: `MCH2015_midterm.xlsx` and `MCH2015_final.xlsx` created (75 students, sections 901 and 902).
