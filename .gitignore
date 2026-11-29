@@ -4,6 +4,7 @@ process_week.py
 *_grades.xlsx
 # local-only working data
 local/
+*_totalgrades.xlsx
 backups/
 archives/
 review_queue/

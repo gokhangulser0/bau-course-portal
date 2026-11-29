@@ -19,9 +19,11 @@ from .grading_tabs import show_pre_push
 def archive_tab(cfg):
     ui.page_header("Archive, Backups & Publish", "Publish portal data, pack the semester into a .zip, and roll "
                    "files back from stamped backups.")
-    t1, t4, t2, t3 = st.tabs(["Publish", "Workbook sync", "Semester archive", "Backups"])
+    t1, t5, t4, t2, t3 = st.tabs(["Publish", "Total grades", "Workbook sync", "Semester archive", "Backups"])
     with t1:
         _publish_panel(cfg)
+    with t5:
+        total_grades_panel(cfg)
     with t4:
         from . import db_sync_ui
         st.caption("grades_database.xlsx is the source of truth for quiz scores, quiz feedback and attendance. "
@@ -32,6 +34,51 @@ def archive_tab(cfg):
         _archive_panel(cfg)
     with t3:
         _backups_panel(cfg)
+
+
+def total_grades_panel(cfg):
+    """<CODE>_totalgrades.xlsx for the course instructor: every score, the criterion averages and the weighted
+    grade, one sheet per section plus All Sections."""
+    from qs_core import config as cfgmod
+    from qs_core import total_grades as tg
+
+    codes = cfgmod.courses_for_term(cfg) or cfgmod.all_courses(cfg)
+    if not codes:
+        st.info("No course has been set up yet.")
+        return
+    code = st.selectbox("Course", codes, key="tg_course",
+                        format_func=lambda x: f"{x} · {cfg['courses'][x].get('title', '')}")
+    c = cfgmod.course(cfg, code)
+    st.caption("Every quiz, homework, experiment and project score with its average (Q_avg, HW_avg ...), the single "
+               "scores (Midterm, Final) and the Weighted Grade from the configured weights: "
+               + (cfgmod.weight_summary(c) or "no weighted criteria") + ". Averages follow the counting rule "
+               "(e.g. all quizzes are listed, only the best N count). A missing score counts as 0. One sheet per "
+               "section, then All Sections; correct a score in All Sections and the averages, the weighted grade "
+               "and the section sheets follow. This file stays on this computer (it is not published).")
+    rel = tg.file_name(c)
+    if st.button(f"Create {rel.split('/')[-1]}", type="primary", key="tg_build"):
+        try:
+            with st.spinner("Collecting scores..."):
+                st.session_state["tg_result"] = (code, tg.build(c))
+        except Exception as e:  # noqa: BLE001
+            st.session_state.pop("tg_result", None)
+            st.error(str(e))
+    res = st.session_state.get("tg_result")
+    if res and res[0] == code:
+        r = res[1]
+        st.success(f"Created {r['file']}: {r['students']} students, sections {', '.join(r['sections'])}.")
+        prev = pd.DataFrame(r["preview"])
+        summary = [h for h in r["columns"] if not h.split()[-1].isdigit()]     # averages, single scores, grade
+        show = ["Student ID", "Full Name", "Section"] + summary
+        st.dataframe(prev[[h for h in show if h in prev.columns]], hide_index=True, **ui.wide("dataframe"))
+    if os.path.exists(path(rel)):
+        with open(path(rel), "rb") as fh:
+            data = fh.read()
+        stamp = pd.Timestamp(os.path.getmtime(path(rel)), unit="s", tz="UTC").tz_convert("Europe/Istanbul")
+        st.download_button(f"Download {rel.split('/')[-1]} (created {stamp:%d %b %Y, %H:%M})", data,
+                           file_name=rel.split("/")[-1], key="tg_dl",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        st.caption(f"Saved in {rel}. Create it again after the last scores are entered.")
 
 
 def _publish_panel(cfg):

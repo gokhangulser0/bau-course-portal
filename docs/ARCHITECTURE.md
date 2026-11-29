@@ -316,3 +316,20 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
 * Saving a course keeps settings the form does not edit (for example the roster section column).
 * Phones (width up to 640 px): one-column criteria cards, two-column metric cards, smaller headings and scores,
   scrollable tabs, 16 px Student ID field (no iOS zoom). The sidebar starts collapsed on phones.
+
+## 20. Total grades workbook for the course instructor (29 Nov 2026)
+
+* Desktop UI → Archive, Backups & Publish → **Total grades**: pick the course, "Create <CODE>_totalgrades.xlsx",
+  then download it. The file is saved in the term folder (e.g. `26-27fall_workbooks/MCH2008_totalgrades.xlsx`),
+  backed up before it is replaced and never published (`*_totalgrades.xlsx` is in .gitignore).
+* Columns: Student ID, Full Name, (Section in All Sections), Quiz 1..n, Q_avg, HW 1..n, HW_avg, Exp 1..n, Exp_avg,
+  Project 1..n, Project_avg, Midterm, Final (only the criteria the course uses, in the configured order),
+  Attendance (%) when attendance is weighted, Weighted Grade.
+* Q_avg / HW_avg follow the counting rule: best N of M = sum of the N highest scores / N (missing count as 0),
+  all = sum / M, evaluated = average of entered scores. Weighted Grade = sum(weight x criterion score) / 100,
+  missing = 0. Averages and the weighted grade are formulas in All Sections; section sheets link to All Sections
+  by Student ID, so a score corrected in All Sections updates everything. Checked with LibreOffice: the formulas
+  give the same numbers as the Python calculation for every student of MCH2008 and MCH2015.
+* Sources: quizzes and attendance from grades_database.xlsx (cancelled weeks removed), every other criterion from
+  its own workbook. Formatting comes from templates/component_template.xlsx; printing is landscape, one page wide.
+* `ensure_templates` now also finds the base workbooks inside the `<term>_workbooks` folders.

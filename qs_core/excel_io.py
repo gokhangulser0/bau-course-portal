@@ -217,6 +217,18 @@ def template_path(key: str) -> str:
     return p
 
 
+def _template_source(name: str) -> str:
+    """The base workbook in the root (old layout) or in a <term>_workbooks folder (new layout)."""
+    p = path(name)
+    if os.path.exists(p):
+        return p
+    for d in sorted(os.listdir(path())):
+        q = path(d, name)
+        if d.endswith("_workbooks") and os.path.exists(q):
+            return q
+    return p
+
+
 def ensure_templates(force: bool = False) -> list[str]:
     """Create templates/*.xlsx from the base workbooks: header row + one formatted empty data row
     per sheet. Formatting is kept exactly; student data is removed."""
@@ -224,7 +236,7 @@ def ensure_templates(force: bool = False) -> list[str]:
     os.makedirs(path(TEMPLATE_DIR), exist_ok=True)
     for key, name in TEMPLATES.items():
         dst = path(TEMPLATE_DIR, name)
-        src = path(TEMPLATE_SOURCES[key])
+        src = _template_source(TEMPLATE_SOURCES[key])
         if (os.path.exists(dst) and not force) or not os.path.exists(src):
             continue
         wb = openpyxl.load_workbook(src)

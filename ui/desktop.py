@@ -31,8 +31,8 @@ PAGES = {
     "Review & Publish": "Check flagged papers, re-grade selected ones, approve the results and push them.",
     "Grade Revision": "Change one student's score and feedback after a revision request, without Excel.",
     "Term Archive": "Attendance, quiz, experiment and question PDFs saved per course after grading.",
-    "Archive, Backups & Publish": "Publishing, workbook sync from the database, end-of-semester .zip, stamped "
-                                  "backups and rollback.",
+    "Archive, Backups & Publish": "Publishing, the end-of-term total grades workbook, workbook sync from the "
+                                  "database, end-of-semester .zip, stamped backups and rollback.",
     "Billing & Settings": "Claude API balance ledger and budget thresholds.",
     "LAN Test": "Open the web portal from a phone, tablet or another PC on the same network.",
 }
