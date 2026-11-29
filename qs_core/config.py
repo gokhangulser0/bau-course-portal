@@ -70,6 +70,13 @@ CRITERIA = {
     "Experiment": {"key": "experiment", "type": "items", "column_prefix": "Exp #", "feedback": True},
 }
 CRITERIA_ORDER = ["Quiz", "Homework", "Experiment", "Project", "Midterm", "Final"]
+
+# Attendance rule of a course: not mandatory, a maximum number of absences, or a minimum attendance percentage
+ATTENDANCE_MODES = {
+    "none": "Not mandatory",
+    "max_absences": "Maximum number of absences",
+    "min_percent": "Minimum attendance (%)",
+}
 # Criteria that the Claude grading pipeline can grade from scanned papers
 AI_GRADABLE = ("Quiz", "Experiment")
 # Written feedback exists only for these criteria (never for Homework, Midterm, Final or Project)
@@ -252,6 +259,7 @@ def normalise_course(c: dict, code: str) -> dict:
     c["sections"] = [str(s).strip() for s in (c.get("sections") or []) if str(s).strip()]
     c["weeks"] = int(c.get("weeks") or 14)
     c.setdefault("show_standing", True)
+    c["attendance_policy"] = normalise_attendance_policy(c.get("attendance_policy"), c["weeks"])
     # Roster column that groups students into section sheets: "Section" or "Lab Section"
     if c.get("roster_section_column") not in ("Section", "Lab Section"):
         c["roster_section_column"] = "Section"
@@ -260,6 +268,44 @@ def normalise_course(c: dict, code: str) -> dict:
     wbs.setdefault("grades", in_workbook_dir(c["term"], f"{code}_grades.xlsx"))
     c["components"] = [normalise_component(dict(x), code, c["term"]) for x in (c.get("components") or [])]
     return c
+
+
+def normalise_attendance_policy(p, weeks: int) -> dict:
+    p = dict(p or {})
+    mode = p.get("mode") if p.get("mode") in ATTENDANCE_MODES else "none"
+    try:
+        max_abs = max(0, int(p.get("max_absences") if p.get("max_absences") is not None else 4))
+    except (TypeError, ValueError):
+        max_abs = 4
+    try:
+        min_pct = min(100.0, max(0.0, float(p.get("min_percent") if p.get("min_percent") is not None else 70)))
+    except (TypeError, ValueError):
+        min_pct = 70.0
+    return {"mode": mode, "max_absences": max_abs, "min_percent": min_pct}
+
+
+def allowed_absences(c: dict) -> int | None:
+    """How many teaching weeks a student may miss, or None when attendance is not mandatory.
+    Minimum percentage: the student must attend ceil(weeks x percent / 100) weeks; the rest may be missed."""
+    p = normalise_attendance_policy(c.get("attendance_policy"), int(c.get("weeks") or 14))
+    weeks = int(c.get("weeks") or 14)
+    if p["mode"] == "max_absences":
+        return p["max_absences"]
+    if p["mode"] == "min_percent":
+        required = -(-round(weeks * p["min_percent"] * 100) // 10000)    # ceil without float noise
+        return max(0, weeks - required)
+    return None
+
+
+def attendance_rule_text(c: dict) -> str:
+    p = normalise_attendance_policy(c.get("attendance_policy"), int(c.get("weeks") or 14))
+    n = allowed_absences(c)
+    if p["mode"] == "max_absences":
+        return f"At most {n} absence{'s' if n != 1 else ''} allowed."
+    if p["mode"] == "min_percent":
+        return (f"At least {p['min_percent']:g}% attendance required over {int(c.get('weeks') or 14)} teaching "
+                f"weeks, so at most {n} absence{'s' if n != 1 else ''}.")
+    return "Attendance is not mandatory."
 
 
 # ----------------------------------------------------------------------------- queries
@@ -346,6 +392,12 @@ def validate_course(c: dict) -> list[str]:
     if c.get("show_standing") and abs(total - 100.0) > 1e-6:
         msgs.append(f"Component weights add up to {total:g}%, not 100%. Students will see their standing "
                     f"out of the weights of the components that have started.")
+    pol = c.get("attendance_policy") or {}
+    if pol.get("mode") == "max_absences" and int(pol.get("max_absences", 0)) >= int(c.get("weeks") or 14):
+        msgs.append(f"Allowed absences ({pol.get('max_absences')}) must be fewer than the teaching weeks "
+                    f"({c.get('weeks')}).")
+    if pol.get("mode") == "min_percent" and not 0 < float(pol.get("min_percent", 0)) <= 100:
+        msgs.append("The minimum attendance must be between 1% and 100%.")
     keys = [x["key"] for x in c["components"]]
     if len(keys) != len(set(keys)):
         msgs.append("Two components share the same key. Give each component a unique name.")

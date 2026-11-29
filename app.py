@@ -13,7 +13,7 @@ from ui import common as ui
 from ui import instructor, student
 
 st.set_page_config(page_title="Academic Portal - BAU Mechatronics", page_icon="🎓", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 st.markdown(ui.CSS, unsafe_allow_html=True)
 
 

@@ -86,6 +86,11 @@ def term_block(cfg):
                 st.rerun()
 
 
+def _att_short(c) -> str:
+    n = cfgmod.allowed_absences(c)
+    return "not mandatory" if n is None else f"max {n} absence{'s' if n != 1 else ''}"
+
+
 def course_setup_tab(cfg):
     ui.page_header("Courses & Criteria", "Sections, evaluation criteria and weights for each course. These "
                    "settings drive the student profile, standing, What-If, analytics and the generated workbooks.")
@@ -99,7 +104,8 @@ def course_setup_tab(cfg):
         top2.markdown(f'<div class="statusline"><span><b>Weights</b> '
                       f'{sum(x["weight"] for x in cc["components"]):g}%</span><span><b>Standing</b> '
                       f'{"shown" if cc.get("show_standing") else "hidden"}</span><span><b>Sections</b> '
-                      f'{len(cc["sections"])}</span></div>', unsafe_allow_html=True)
+                      f'{len(cc["sections"])}</span><span><b>Attendance</b> '
+                      f'{_att_short(cc)}</span></div>', unsafe_allow_html=True)
     c = _new_course_template(cfg.get("active_term", "")) if pick == NEW else cfg["courses"][pick]
     if pick == NEW:
         cfgmod.normalise_course(c, "NEW0000")
@@ -133,6 +139,18 @@ def _course_form(cfg, pick, c):
         sections = b1.text_input("Sections (comma separated):", value=", ".join(c["sections"]))
         weeks = b2.number_input("Teaching weeks:", min_value=1, max_value=20, value=int(c["weeks"]))
         show = b3.checkbox("Show standing to students", value=bool(c.get("show_standing", True)))
+        pol = cfgmod.normalise_attendance_policy(c.get("attendance_policy"), int(c["weeks"]))
+        modes = list(cfgmod.ATTENDANCE_MODES)
+        p1, p2, p3 = st.columns([2, 1, 1])
+        att_mode = p1.selectbox("Attendance rule:", modes, index=modes.index(pol["mode"]),
+                                format_func=cfgmod.ATTENDANCE_MODES.get,
+                                help="Students see how many absences they have left and get a warning near the "
+                                     "limit. Not mandatory: no limit and no warning.")
+        att_max = p2.number_input("Allowed absences:", min_value=0, max_value=19, value=int(pol["max_absences"]),
+                                  help="Used with 'Maximum number of absences'.")
+        att_pct = p3.number_input("Minimum attendance (%):", min_value=1.0, max_value=100.0,
+                                  value=float(pol["min_percent"]) or 70.0, step=5.0,
+                                  help="Used with 'Minimum attendance (%)', counted over the teaching weeks.")
         st.markdown("**Evaluation criteria** — tick the criteria this course uses and set their weights "
                     "(percent of the final grade).")
         h = st.columns([1.3, 0.7, 1, 0.9, 1.9, 0.8])
@@ -178,11 +196,15 @@ def _course_form(cfg, pick, c):
             return
         code = code if pick == NEW else pick
         new = {"code": code, "title": title.strip(), "term": term, "weeks": int(weeks), "show_standing": show,
+               "attendance_policy": {"mode": att_mode, "max_absences": int(att_max), "min_percent": float(att_pct)},
                "sections": [s.strip() for s in sections.split(",") if s.strip()],
                "workbooks": {} if pick == NEW else dict(c["workbooks"]),
                "components": [cfgmod.build_criterion(n, code, w, cnt, rl, bn, existing=ex)
                               for n, (u, w, cnt, rl, bn, ex) in crit_in.items() if u]
                              + [dict(x) for x in c["components"] if cfgmod.criterion_of(x) is None]}
+        if pick != NEW:
+            for k, v in c.items():          # keep settings this form does not edit (e.g. the roster section column)
+                new.setdefault(k, v)
         cfgmod.normalise_course(new, code)
         for comp in cfgmod.workbook_components(new):
             if not os.path.exists(path(comp["workbook"])):      # not created yet: use <CODE>_<criterion>.xlsx

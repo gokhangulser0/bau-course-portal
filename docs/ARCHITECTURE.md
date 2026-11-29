@@ -302,3 +302,17 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   The code still finds files in the old root locations, so nothing breaks before it is run.
 * `use_container_width` is replaced by `width="stretch"` on Streamlit versions that support it (`ui.wide()`),
   which removes the deprecation warning in the console; older versions keep the old argument.
+
+## 19. Attendance rule per course and the phone layout (29 Nov 2026)
+
+* Courses & Criteria has an **Attendance rule**: Not mandatory (default), Maximum number of absences, or
+  Minimum attendance (%). Stored as `attendance_policy` (`mode`, `max_absences`, `min_percent`) in
+  courses_config.json. The percentage is counted over the teaching weeks: the student must attend
+  ceil(weeks x percent / 100) weeks, the rest may be missed (14 weeks, 70% -> at most 4 absences).
+* Student View: an "Attendance limit" card at the top of Overview (absences used / allowed, a bar and a message:
+  green, one absence left, limit reached, over the limit). At the limit or over it, a warning also appears under
+  the welcome line. Cancelled weeks do not count as absences; attending another section's session counts as present.
+  Nothing is shown for courses where attendance is not mandatory.
+* Saving a course keeps settings the form does not edit (for example the roster section column).
+* Phones (width up to 640 px): one-column criteria cards, two-column metric cards, smaller headings and scores,
+  scrollable tabs, 16 px Student ID field (no iOS zoom). The sidebar starts collapsed on phones.

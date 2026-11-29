@@ -16,6 +16,54 @@ from qs_core.common import clean_id, clean_section
 from . import common as ui
 
 
+# ----------------------------------------------------------------------------- attendance limit
+def absence_status(c, rows) -> dict | None:
+    """Absences against the course's attendance rule; None when attendance is not mandatory."""
+    if not c:
+        return None
+    allowed = cfgmod.allowed_absences(c)
+    if allowed is None:
+        return None
+    attended, held = pl.student_attendance(rows)
+    absent = held - attended
+    left = allowed - absent
+    level = "over" if left < 0 else "limit" if left == 0 else "close" if left == 1 else "ok"
+    return {"allowed": allowed, "absent": absent, "attended": attended, "held": held, "left": left,
+            "level": level, "rule": cfgmod.attendance_rule_text(c)}
+
+
+def _weeks(n: int) -> str:
+    return f"{n} week{'s' if n != 1 else ''}"
+
+
+def absence_message(a: dict) -> str:
+    n, allowed = a["absent"], a["allowed"]
+    allow_txt = ("no absences are allowed" if allowed == 0 else
+                 f"{allowed} absence{'s are' if allowed != 1 else ' is'} allowed")
+    if a["level"] == "over":
+        return f"You have missed {_weeks(n)}, and {allow_txt} in this course. Please talk to your instructor."
+    if a["level"] == "limit":
+        if allowed == 0:
+            return "This course allows no absences: missing a week puts you over the attendance limit."
+        used = "your only allowed absence" if allowed == 1 else f"all {allowed} allowed absences"
+        return f"You have used {used}. One more absence puts you over the attendance limit of this course."
+    if a["level"] == "close":
+        return f"Only 1 absence left: you have missed {_weeks(n)} and {allow_txt}."
+    return f"{n} of {allowed} allowed absences used, {a['left']} left."
+
+
+def absence_card(a: dict) -> str:
+    pct = 100 if a["allowed"] == 0 else min(100, round(100 * a["absent"] / a["allowed"]))
+    if a["allowed"] == 0 and a["absent"] == 0:
+        pct = 0
+    rate = f" · attended {a['attended']} of {a['held']} weeks held" if a["held"] else ""
+    return (f'<div class="att-card att-{a["level"]}"><div class="att-head"><span>Attendance limit</span>'
+            f'<span class="att-count">{a["absent"]} / {a["allowed"]} absences</span></div>'
+            f'<div class="att-bar"><div style="width:{pct}%"></div></div>'
+            f'<div class="att-msg">{esc(absence_message(a))}</div>'
+            f'<div class="att-rule">{esc(a["rule"])}{rate}</div></div>')
+
+
 # ----------------------------------------------------------------------------- charts
 def trend_chart(frame):
     return (
@@ -240,6 +288,9 @@ def criterion_card(r, att, new_groups, show_points: bool) -> str:
 
 
 def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_groups):
+    absence = absence_status(c, rows)
+    if absence:
+        st.markdown(absence_card(absence), unsafe_allow_html=True)
     qscores = pl.student_quiz_scores(rows)
     results = None
     if c and c["components"]:
@@ -367,6 +418,10 @@ def render():
         new_groups_by_course[code] = {group for _, group in items_}
 
     st.success(f"Welcome, **{name}**!")
+    for code, _sec, _ in enrol:
+        a = absence_status(cfgmod.course(cfg, code), course_rows(df_db, sid, code))
+        if a and a["level"] in ("limit", "over"):
+            st.warning(f"**{code} attendance:** {absence_message(a)}")
     show_feed(feed, "Announcements for you")
 
     if new_labels:

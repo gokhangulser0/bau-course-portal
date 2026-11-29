@@ -113,6 +113,51 @@ CSS = """
     .page-head p { margin: 2px 0 0 0; opacity: 0.75; }
     .section-label { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6;
                      font-weight: 700; margin: 18px 0 4px 0; }
+
+    /* Attendance limit */
+    .att-card { border: 1px solid rgba(89,161,79,0.5); background: rgba(89,161,79,0.07); border-radius: 12px;
+                padding: 12px 14px; margin: 4px 0 14px 0; }
+    .att-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;
+                font-weight: 700; }
+    .att-count { font-size: 1.15rem; font-weight: 800; }
+    .att-bar { height: 8px; border-radius: 999px; background: rgba(128,128,128,0.22); overflow: hidden; margin: 8px 0 6px 0; }
+    .att-bar > div { height: 100%; border-radius: 999px; background: #59a14f; }
+    .att-msg { line-height: 1.45; }
+    .att-rule { font-size: 0.8rem; opacity: 0.7; margin-top: 4px; }
+    .att-close { border-color: rgba(197,138,0,0.65); background: rgba(255,193,7,0.09); }
+    .att-close .att-bar > div { background: #e0a800; }
+    .att-limit, .att-over { border-color: rgba(217,83,79,0.65); background: rgba(217,83,79,0.08); }
+    .att-limit .att-bar > div, .att-over .att-bar > div { background: #d9534f; }
+    .att-over .att-msg { font-weight: 600; }
+
+    /* Phones: one column, smaller type, no wasted padding */
+    @media (max-width: 640px) {
+        .block-container { padding: 2.6rem 0.6rem 1.5rem 0.6rem !important; }
+        .page-head h1 { font-size: 1.35rem; line-height: 1.25; }
+        .page-head p { font-size: 0.85rem; }
+        h3 { font-size: 1.15rem !important; }
+        h4 { font-size: 1.02rem !important; }
+        .stTextInput input { font-size: 16px !important; }           /* stops iOS from zooming into the field */
+        .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .metric-card { padding: 8px 6px; }
+        .metric-card .value { font-size: 1.1rem; }
+        .metric-card .label, .metric-card .sub { font-size: 0.74rem; }
+        .crit-grid { grid-template-columns: 1fr; gap: 8px; }
+        .crit-card { padding: 10px 12px; gap: 4px; }
+        .crit-value { font-size: 1.35rem; }
+        .week-card { padding: 10px 11px; border-radius: 10px; }
+        .week-card .head { font-size: 0.98rem; }
+        .week-card .row { gap: 4px 12px; }
+        .week-card .score { font-size: 1.12rem; }
+        .chip { font-size: 0.8rem; padding: 3px 8px; }
+        .feed { padding: 4px 10px; }
+        .whatsnew { padding: 6px 10px; }
+        .whatsnew ul { padding-left: 1.1rem; margin: 4px 0; }
+        .fb, .note { padding: 8px 10px; font-size: 0.92rem; line-height: 1.45; }
+        .att-card { padding: 10px 11px; }
+        div[data-baseweb="tab-list"] { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+        div[data-baseweb="tab-list"] button { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+    }
 </style>
 """
 
