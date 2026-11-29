@@ -65,7 +65,7 @@
       "title": "Introduction to Heat and Fluid Dynamics",
       "term": "2026-2027fall",
       "weeks": 9,
-      "show_standing": false,
+      "show_standing": true,
       "sections": [
         "901",
         "902"
