@@ -11,7 +11,7 @@
       "weeks": 9,
       "show_standing": true,
       "attendance_policy": {
-        "mode": "max_absences",
+        "mode": "none",
         "max_absences": 4,
         "min_percent": 70.0
       },
