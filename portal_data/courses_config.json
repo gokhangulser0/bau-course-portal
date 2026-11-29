@@ -10,6 +10,11 @@
       "term": "2026-2027fall",
       "weeks": 9,
       "show_standing": true,
+      "attendance_policy": {
+        "mode": "max_absences",
+        "max_absences": 4,
+        "min_percent": 70.0
+      },
       "sections": [
         "901",
         "902"
@@ -102,7 +107,12 @@
           "feedback": false
         }
       ],
-      "roster_section_column": "Section"
+      "roster_section_column": "Section",
+      "attendance_policy": {
+        "mode": "none",
+        "max_absences": 4,
+        "min_percent": 70.0
+      }
     }
   },
   "settings": {
