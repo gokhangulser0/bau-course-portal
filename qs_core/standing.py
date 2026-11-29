@@ -31,6 +31,7 @@ class ComponentResult:
     earned: float = 0.0
     started: bool = False        # at least one item graded class-wide
     display_avg: float | None = None
+    exempt: float | None = None  # lab exemption: the previous lab grade that replaces this criterion
 
     @property
     def key(self):
@@ -110,13 +111,23 @@ def column_held(table: pd.DataFrame, col: str) -> bool:
 
 
 def compute(course: dict, sid: str, quiz_scores: dict, held_quizzes: set, tables: dict,
-            attendance: tuple[int, int] | None = None) -> list[ComponentResult]:
+            attendance: tuple[int, int] | None = None, exempt_grade: float | None = None) -> list[ComponentResult]:
     """quiz_scores {quiz_no: score}; held_quizzes {quiz_no}; tables {workbook: DataFrame};
-    attendance (attended_weeks, held_weeks)."""
+    attendance (attended_weeks, held_weeks); exempt_grade: previous lab grade of a student exempt from the lab
+    (every lab criterion, Experiment and Lab Final, counts with it)."""
     out = []
     for comp in course["components"]:
         res = ComponentResult(comp)
         t = comp["type"]
+        if exempt_grade is not None and cfgmod.criterion_of(comp) in cfgmod.LAB_CRITERIA:
+            labels = cfgmod.item_columns(comp) or [comp["label"]]
+            res.items = [Item(x, None, True) for x in labels]
+            res.started = True
+            res.exempt = float(exempt_grade)
+            res.earned = comp["weight"] * float(exempt_grade) / 100.0
+            res.display_avg = float(exempt_grade)
+            out.append(res)
+            continue
         if t == "quiz":
             for q in range(1, comp["count"] + 1):
                 held = q in held_quizzes

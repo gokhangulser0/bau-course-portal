@@ -75,7 +75,8 @@ def check_course(course: dict, db: pd.DataFrame | None = None) -> list[dict]:
         t = xio.read_table(at)
         if not t.empty:
             t = t.set_index(t["Student ID"].map(clean_id))
-            wk = d.assign(p=d["attendance"].astype(str).str.strip().eq("+")).groupby(["sid", "wn"])["p"].any()
+            d_ = d[d["attendance"].astype(str).str.strip().str.upper() != "EX"]      # exempt lab weeks
+            wk = d_.assign(p=d_["attendance"].astype(str).str.strip().eq("+")).groupby(["sid", "wn"])["p"].any()
             for w in range(1, course["weeks"] + 1):
                 col = f"Week #{w}"
                 if col not in t.columns:

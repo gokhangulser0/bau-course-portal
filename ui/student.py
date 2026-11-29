@@ -10,6 +10,7 @@ from portal_logic import fmt_num, safe_html as esc
 from qs_core import announcements as annmod
 from qs_core import badges
 from qs_core import config as cfgmod
+from qs_core import exemptions as exmod
 from qs_core import standing as stmod
 from qs_core.common import clean_id, clean_section
 
@@ -174,6 +175,7 @@ def record_items(course_code, c, sid, rows, status_rows, tables, updates):
 # ----------------------------------------------------------------------------- cards
 def class_week_card(item, section, stats, course, open_feedback, new_groups):
     chip = ('<span class="chip chip-present">Present</span>' if item["attendance"] == "+"
+            else '<span class="chip chip-exempt">Exempt from the lab</span>' if item["attendance"] == exmod.EX_MARK
             else '<span class="chip chip-absent">Absent</span>')
     attended = item["attended_section"]
     visit = ""
@@ -242,7 +244,10 @@ def criterion_card(r, att, new_groups, show_points: bool) -> str:
     n_items = len(r.items)
     n_eval = len(r.evaluated)
     n_held = sum(1 for i in r.items if i.held)
-    if comp["type"] == "attendance":
+    if r.exempt is not None:
+        value = f"{fmt_num(r.exempt)}<small> / 100</small>"
+        status = ("graded", "Exempt from the lab · your previous lab grade counts")
+    elif comp["type"] == "attendance":
         s = r.items[0].score
         value = f"{s:.0f}%" if s is not None else "—"
         status = ("graded", f"{att[0]} of {att[1]} weeks attended") if s is not None else ("pending", "No weeks recorded yet")
@@ -270,7 +275,7 @@ def criterion_card(r, att, new_groups, show_points: bool) -> str:
         bar = (f'<div class="crit-bar"><div style="width:{pct:.1f}%"></div></div>'
                f'<div class="crit-pts">+{r.earned:.2f} of {w:.2f} pts</div>')
     chips = ""
-    if n_items > 1 and comp["type"] != "quiz":
+    if n_items > 1 and comp["type"] != "quiz" and r.exempt is None:
         parts = []
         for i in reversed(r.items):           # the latest (highest-numbered) item first
             cls = "chip-done" if i.score is not None else ("chip-miss" if i.held else "chip-wait")
@@ -288,7 +293,14 @@ def criterion_card(r, att, new_groups, show_points: bool) -> str:
 
 
 def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_groups):
-    absence = absence_status(c, rows)
+    exempt = exmod.grades_from_tables(c, tables).get(sid)
+    absence = None if exempt is not None else absence_status(c, rows)
+    if exempt is not None:
+        st.markdown(f'<div class="att-card att-exempt"><div class="att-head"><span>Lab exemption</span>'
+                    f'<span class="att-count">{fmt_num(exempt)} / 100</span></div>'
+                    f'<div class="att-msg">You are exempt from the lab part of this course (experiments and the '
+                    f'lab final). Your previous lab grade counts for it, and lab attendance is not required.</div>'
+                    f'</div>', unsafe_allow_html=True)
     if absence:
         st.markdown(absence_card(absence), unsafe_allow_html=True)
     qscores = pl.student_quiz_scores(rows)
@@ -296,7 +308,7 @@ def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_g
     if c and c["components"]:
         held = pl.held_quizzes(df_db, course, section) | set(qscores)
         att = pl.student_attendance(rows)
-        results = _ordered(stmod.compute(c, sid, qscores, held, tables, attendance=att))
+        results = _ordered(stmod.compute(c, sid, qscores, held, tables, attendance=att, exempt_grade=exempt))
         show = bool(c.get("show_standing"))
         earned, base = stmod.totals(results)
         total_w = sum(r.weight for r in results if r.weight > 0)
@@ -307,7 +319,7 @@ def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_g
                     + "</div>", unsafe_allow_html=True)
         for r in results:
             comp = r.comp
-            if comp["type"] not in ("items", "single") or not cfgmod.has_feedback(comp):
+            if comp["type"] not in ("items", "single") or not cfgmod.has_feedback(comp) or r.exempt is not None:
                 continue                      # feedback only for Experiment / Lab Report (and quizzes above)
             row = stmod.student_row(tables.get(comp["workbook"]), sid) or {}
             notes = [(i.label, i.score, row.get(cfgmod.feedback_column(i.label))) for i in r.items]
@@ -419,7 +431,10 @@ def render():
 
     st.success(f"Welcome, **{name}**!")
     for code, _sec, _ in enrol:
-        a = absence_status(cfgmod.course(cfg, code), course_rows(df_db, sid, code))
+        cc = cfgmod.course(cfg, code)
+        if exmod.grades_from_tables(cc, ui.course_tables(cc) if cc else {}).get(sid) is not None:
+            continue                          # exempt from the lab: lab attendance does not count
+        a = absence_status(cc, course_rows(df_db, sid, code))
         if a and a["level"] in ("limit", "over"):
             st.warning(f"**{code} attendance:** {absence_message(a)}")
     show_feed(feed, "Announcements for you")

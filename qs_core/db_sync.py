@@ -127,8 +127,9 @@ def plan_course(course: dict, db: pd.DataFrame, clear_missing: bool = True) -> d
             t = t.assign(_sid=t["Student ID"].map(clean_id)).drop_duplicates("_sid").set_index("_sid")
             dd = d[d["_wn"].notna()]
             att = dd.assign(_p=dd["attendance"].astype(str).str.strip().eq("+"),
-                            _a=dd["attendance"].astype(str).str.strip().eq("-"))
-            agg = att.groupby(["_sid", "_wn"]).agg(p=("_p", "any"), a=("_a", "any"))
+                            _a=dd["attendance"].astype(str).str.strip().eq("-"),
+                            _e=dd["attendance"].astype(str).str.strip().str.upper().eq("EX"))
+            agg = att.groupby(["_sid", "_wn"]).agg(p=("_p", "any"), a=("_a", "any"), e=("_e", "any"))
             weeks_by_sec = defaultdict(set)
             for (sec, w) in zip(dd["_sec"], dd["_wn"]):
                 weeks_by_sec[sec].add(int(w))
@@ -142,7 +143,7 @@ def plan_course(course: dict, db: pd.DataFrame, clear_missing: bool = True) -> d
                     xm = xv if xv in ("+", "-") else ("" if not xv else xv)
                     if (sid, float(w)) in agg.index:
                         r = agg.loc[(sid, float(w))]
-                        dm = "+" if r["p"] else ("-" if r["a"] else "")
+                        dm = "+" if r["p"] else ("-" if r["a"] else ("EX" if r["e"] else ""))
                     elif clear_missing and w in weeks_by_sec.get(sec, set()):
                         dm = ""
                     else:

@@ -495,6 +495,11 @@ def review_tab(cfg):
     # ---------------------------------------------------------------- approval
     st.divider()
     absent_table(grader.absent_preview(q) if editable else [], before=True)
+    if editable:
+        ex_papers = grader.exempt_papers(q)
+        if ex_papers:
+            st.info(f"{len(ex_papers)} paper(s) belong to students on the lab exemption list: "
+                    f"{', '.join(ex_papers)}. Their scores will not be written; the previous lab grade counts.")
     open_ = grader.open_flags(q)
     if open_:
         st.warning(f"{len(open_)} flag(s) are still open. Fix or resolve every flagged paper before writing to Excel.")
@@ -640,6 +645,9 @@ def applied_view(cfg, q):
     if s.get("visitors"):
         st.caption(f"{len(s['visitors'])} student(s) from other sections attended this session; their records were "
                    f"written to their own sections.")
+    if s.get("exempt_skipped"):
+        st.info(f"Not written for {len(s['exempt_skipped'])} student(s) on the lab exemption list (their previous lab "
+                f"grade counts): {', '.join(s['exempt_skipped'])}.")
     st.markdown("##### Pre-push summary")
     files = [DB_FILE, META_FILE] + list(s.get("publish", []))
     local = [f for f in s.get("files", {}) if f not in files]

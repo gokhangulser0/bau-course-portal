@@ -105,11 +105,18 @@ def course_setup_tab(cfg):
                       f'{sum(x["weight"] for x in cc["components"]):g}%</span><span><b>Standing</b> '
                       f'{"shown" if cc.get("show_standing") else "hidden"}</span><span><b>Sections</b> '
                       f'{len(cc["sections"])}</span><span><b>Attendance</b> '
-                      f'{_att_short(cc)}</span></div>', unsafe_allow_html=True)
+                      f'{_att_short(cc)}</span>'
+                      + ('<span><b>Lab exemption</b> on</span>' if cc.get("lab_exemption") else '')
+                      + '</div>', unsafe_allow_html=True)
     c = _new_course_template(cfg.get("active_term", "")) if pick == NEW else cfg["courses"][pick]
     if pick == NEW:
         cfgmod.normalise_course(c, "NEW0000")
-    t_course, t_books, t_terms = st.tabs(["Course and criteria", "Workbooks", "Terms"])
+    names = ["Course and criteria", "Workbooks", "Terms"] + (["Lab exemptions"] if c.get("lab_exemption") else [])
+    tabs = st.tabs(names)
+    t_course, t_books, t_terms = tabs[:3]
+    if len(tabs) > 3:
+        with tabs[3]:
+            lab_exemption_panel(cfg, pick, c)
     with t_terms:
         term_block(cfg)
     with t_books:
@@ -151,6 +158,10 @@ def _course_form(cfg, pick, c):
         att_pct = p3.number_input("Minimum attendance (%):", min_value=1.0, max_value=100.0,
                                   value=float(pol["min_percent"]) or 70.0, step=5.0,
                                   help="Used with 'Minimum attendance (%)', counted over the teaching weeks.")
+        lab_ex = st.checkbox("Lab exemption: students who already passed the lab part keep their previous lab grade "
+                             "(Experiment and Lab Final)", value=bool(c.get("lab_exemption")),
+                             help="Creates <CODE>_exemptionlist.xlsx with the whole class. Type the previous lab grade "
+                                  "(0-100) in the Exemption Grade column of All Sections for exempt students only.")
         st.markdown("**Evaluation criteria** — tick the criteria this course uses and set their weights "
                     "(percent of the final grade).")
         h = st.columns([1.3, 0.7, 1, 0.9, 1.9, 0.8])
@@ -185,7 +196,7 @@ def _course_form(cfg, pick, c):
                    "experiments can be graded with Claude.")
         custom = [x for x in c["components"] if cfgmod.criterion_of(x) is None]
         if custom:
-            st.caption("Kept unchanged (not one of the six standard criteria): "
+            st.caption("Kept unchanged (not one of the standard criteria): "
                        + ", ".join(f"{x['label']} {x['weight']:g}%" for x in custom))
         publish = st.checkbox("Show the pre-push preview after saving", value=True)
         saved = st.form_submit_button("Save course", type="primary")
@@ -197,6 +208,7 @@ def _course_form(cfg, pick, c):
         code = code if pick == NEW else pick
         new = {"code": code, "title": title.strip(), "term": term, "weeks": int(weeks), "show_standing": show,
                "attendance_policy": {"mode": att_mode, "max_absences": int(att_max), "min_percent": float(att_pct)},
+               "lab_exemption": bool(lab_ex),
                "sections": [s.strip() for s in sections.split(",") if s.strip()],
                "workbooks": {} if pick == NEW else dict(c["workbooks"]),
                "components": [cfgmod.build_criterion(n, code, w, cnt, rl, bn, existing=ex)
@@ -220,6 +232,8 @@ def _course_form(cfg, pick, c):
         cfg["courses"][code] = new
         cfgmod.save(cfg)
         msg = f"Saved {code}: {cfgmod.weight_summary(new) or 'no weighted components'}."
+        if lab_ex and not new["lab_exemption"]:
+            msg += " Lab exemption is off: the course has no Experiment or Lab Final criterion."
         ui.mark_pending(CONFIG_FILE)
         wb_error = ""
         try:
@@ -243,6 +257,61 @@ def _course_form(cfg, pick, c):
         return
     for p in cfgmod.validate_course(c):
         st.warning(p)
+
+
+def lab_exemption_panel(cfg, pick, c):
+    """Exemption list of a course with a lab: who is exempt, and writing EXEMPT / EX into the course files."""
+    from qs_core import exemptions as exmod
+    f = cfgmod.exemption_file(c)
+    st.caption(f"Type the previous lab grade (0-100) in the '{exmod.GRADE_COLUMN}' column of All Sections in {f} for "
+               "exempt students only, save and close the file, then apply the list here. Exempt students keep that "
+               "grade for every experiment and the lab final, are skipped by lab grading runs, never get an "
+               "automatic 0, and their lab attendance is recorded as EX (shown as '-'), so the attendance limit "
+               "does not apply to them.")
+    if not os.path.exists(path(f)):
+        st.info(f"{f} does not exist yet. It is created from the class list: Workbooks tab -> Create the missing "
+                "workbooks, or import the roster.")
+        return
+    ex = exmod.grades(c)
+    bad = exmod.invalid_entries(c)
+    if bad:
+        st.warning("These Exemption Grade cells are not a number between 0 and 100 and are ignored:")
+        st.dataframe(pd.DataFrame(bad), hide_index=True, **ui.wide("dataframe"))
+    if not ex:
+        st.info("No exempt students yet: every Exemption Grade cell is empty.")
+        return
+    names = {s["Student ID"]: s for s in xio.read_students(f)}
+    st.markdown(f"**{len(ex)} exempt student{'s' if len(ex) != 1 else ''}**")
+    st.dataframe(pd.DataFrame([{"Student ID": sid, "Full Name": names.get(sid, {}).get("Full Name", ""),
+                                "Section": names.get(sid, {}).get("Section", ""), exmod.GRADE_COLUMN: g}
+                               for sid, g in sorted(ex.items())]), hide_index=True, **ui.wide("dataframe"))
+    marks = exmod.plan_marks(c)
+    att = exmod.plan_attendance(c)
+    todo = [m for m in marks if m["Change"] == exmod.EXEMPT]
+    kept = [m for m in marks if m["Change"] != exmod.EXEMPT]
+    if kept:
+        st.warning(f"{len(kept)} lab cell(s) of exempt students already hold a score; they are kept as they are. The "
+                   "exemption grade still counts for the standing and the total grades.")
+        st.dataframe(pd.DataFrame(kept).drop(columns=["Change"]), hide_index=True, **ui.wide("dataframe"))
+    if not todo and not att["workbook"] and not att["db"]:
+        st.success("The course files are up to date with the exemption list.")
+        return
+    st.markdown(f"To write: EXEMPT in **{len(todo)}** lab cell(s), and EX instead of '-' in **{len(att['workbook'])}** "
+                f"attendance cell(s) and **{len(att['db'])}** database record(s).")
+    if todo:
+        with st.expander("Lab cells"):
+            st.dataframe(pd.DataFrame(todo).drop(columns=["Change"]), hide_index=True, **ui.wide("dataframe"))
+    if st.button("Apply the exemption list", type="primary", key=f"ex_apply_{pick}"):
+        try:
+            r = exmod.apply_marks(c)
+            pub = [x for x in r["files"] if x in cfgmod.published_course_files(c) or x == DB_FILE]
+            ui.mark_pending(*pub, f)
+            ui.refresh()
+            ui.flash("success", f"Wrote EXEMPT in {r['cells']} cell(s), EX in {r['attendance_cells']} attendance "
+                                f"cell(s) and {r['db_rows']} database record(s). Publish to update the portal.")
+        except Exception as e:  # noqa: BLE001
+            ui.flash("error", str(e))
+        st.rerun()
 
 
 def _workbooks_panel(cfg, pick, c):

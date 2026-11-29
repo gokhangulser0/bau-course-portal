@@ -73,6 +73,14 @@ def total_grades_panel(cfg):
         table = prev.reindex(columns=show)
         styled = table.style.format(precision=2, na_rep="").set_properties(
             subset=avg_cols, **{"font-weight": "bold"})
+        if tg.STATUS in table.columns:
+            red = "background-color: #f4b6b6; color: #9c0006; font-weight: bold"
+            green = "background-color: #c6efce; color: #006100; font-weight: bold"
+            cellmap = getattr(styled, "map", None) or styled.applymap       # pandas < 2.1 has applymap only
+            styled = cellmap(lambda v: red if v == "NA" else (green if v == "EXEMPT" else ""), subset=[tg.STATUS])
+        st.caption(f"Attendance rule: {r['attendance_rule']} Status NA (over the absence limit): "
+                   f"{r['failed_attendance']} student{'s' if r['failed_attendance'] != 1 else ''}"
+                   + (f"; EXEMPT (lab exemption): {r['exempt']}" if r.get("exempt") else "") + ".")
         st.caption("Preview of All Sections: every score, then the average of each criterion by its counting "
                    "rule, then the Weighted Grade.")
         st.dataframe(styled, hide_index=True, **ui.wide("dataframe"))

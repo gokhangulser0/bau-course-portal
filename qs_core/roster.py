@@ -322,6 +322,9 @@ def _kind_of(course: dict, filename: str) -> tuple[str, dict | None]:
         return "attendance", None
     if filename == course["workbooks"]["grades"]:
         return "grades", None
+    if filename == cfgmod.exemption_file(course):
+        from . import exemptions
+        return "component", exemptions.component(course)
     comp = next((c for c in cfgmod.workbook_components(course) if c["workbook"] == filename), None)
     return "component", comp
 

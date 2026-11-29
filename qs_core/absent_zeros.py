@@ -157,6 +157,8 @@ def plan_course(course: dict, d: pd.DataFrame, marks: dict | None = None) -> lis
     marks = attendance_marks(course, d) if marks is None else marks
     held = held_weeks(course, d)
     dc = d[d["_course"] == code]
+    from . import exemptions
+    exempt = set(exemptions.grades(course))      # exempt from the lab: never an automatic 0 for an experiment
     tables: dict = {}
     out = []
     for it in assessments(course):
@@ -177,6 +179,8 @@ def plan_course(course: dict, d: pd.DataFrame, marks: dict | None = None) -> lis
             for _, r in ts.iterrows():
                 sid = r["_sid"]
                 if marks.get((sid, week)) != "-":
+                    continue
+                if it["criterion"] == "Experiment" and sid in exempt:
                     continue
                 xs = to_number(r.get(it["column"]))
                 xf = r.get(it["fb_column"]) if it["fb_column"] else None

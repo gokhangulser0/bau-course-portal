@@ -179,6 +179,10 @@ def week_attendance(df: pd.DataFrame) -> pd.DataFrame:
     """One attendance record per student per week even when the week has two quiz rows ('+' wins)."""
     if df.empty:
         return df
+    # "EX" = a student exempt from the lab in a lab session: not a held week for that student (never an absence)
+    df = df[df["attendance"].astype(str).str.strip().str.upper() != "EX"]
+    if df.empty:
+        return df
     d = df.assign(_pres=df["attendance"].astype(str).str.strip().eq("+"))
     out = (d.groupby(["course_code", "student_id", "week_no"], dropna=False)
              .agg(full_name=("full_name", "first"), section=("section", "first"), _pres=("_pres", "any"))
@@ -235,7 +239,9 @@ def build_timeline(rows: pd.DataFrame, status_rows: pd.DataFrame, newest_first: 
             quizzes = sorted([r for r in recs if pd.notna(r.get("quiz_n")) and pd.notna(r.get("quiz_score_num"))],
                              key=lambda r: r["quiz_n"], reverse=newest_first)
             items.append({"type": "class", "week_no": int(wk) if wk != -1 else None,
-                          "label": str(recs[0].get("week")), "attendance": "+" if pres else "-",
+                          "label": str(recs[0].get("week")),
+                          "attendance": "+" if pres else ("EX" if all(str(r.get("attendance")).strip().upper() == "EX"
+                                                                     for r in recs) else "-"),
                           "attended_section": attended, "quizzes": quizzes})
     for rec in (status_rows.to_dict("records") if not status_rows.empty else []):
         items.append({"type": "no_class", "week_no": int(rec["week_no"]),

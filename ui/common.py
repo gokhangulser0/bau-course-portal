@@ -35,6 +35,7 @@ CSS = """
     .chip-present { background: rgba(40,167,69,0.18); border: 1px solid rgba(40,167,69,0.55); }
     .chip-absent { background: rgba(220,53,69,0.18); border: 1px solid rgba(220,53,69,0.55); }
     .chip-noclass { background: rgba(255,193,7,0.22); border: 1px solid rgba(255,193,7,0.65); }
+    .chip-exempt { background: rgba(89,161,79,0.14); border: 1px solid rgba(89,161,79,0.5); font-weight: 500; }
     .chip-visit { background: rgba(23,162,184,0.18); border: 1px solid rgba(23,162,184,0.55); font-weight: 500; }
 
     .badge-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem;
@@ -129,6 +130,7 @@ CSS = """
     .att-limit, .att-over { border-color: rgba(217,83,79,0.65); background: rgba(217,83,79,0.08); }
     .att-limit .att-bar > div, .att-over .att-bar > div { background: #d9534f; }
     .att-over .att-msg { font-weight: 600; }
+    .att-exempt { border-color: rgba(89,161,79,0.5); background: rgba(89,161,79,0.08); }
 
     /* Phones: one column, smaller type, no wasted padding */
     @media (max-width: 640px) {
@@ -244,7 +246,11 @@ def table(name: str) -> pd.DataFrame:
 
 
 def course_tables(course: dict) -> dict:
-    return {comp["workbook"]: table(comp["workbook"]) for comp in cfgmod.workbook_components(course)}
+    out = {comp["workbook"]: table(comp["workbook"]) for comp in cfgmod.workbook_components(course)}
+    ex = cfgmod.exemption_file(course)
+    if ex:
+        out[ex] = table(ex)                   # lab exemption list (previous lab grades)
+    return out
 
 
 @st.cache_data(ttl=120, show_spinner=False)

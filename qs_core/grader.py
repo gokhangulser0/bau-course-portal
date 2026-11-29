@@ -27,6 +27,7 @@ from . import badges
 from . import dbio
 from . import term_archive
 from . import excel_io as xio
+from . import exemptions as exmod
 from .common import DB_FILE, REVIEW_DIR, TERM_ARCHIVE_DIR, clean_id, clean_section, ensure_writable, now_iso, path, read_json, stamp, \
     to_number, touch_meta, write_json
 
@@ -973,8 +974,12 @@ def _run_context(queue: dict, course: dict) -> dict:
         present |= set(results)               # a paper in this session's stack shows the student was there
     seen = present | set(results)
     visitors = {sid for sid in seen if sid in roster and sid not in section_ids}
+    # students exempt from the lab: a lab session (experiment) never grades them or counts them absent
+    exempt = set(exmod.grades(course)) if exmod.is_lab(target_component(course, target)) else set()
 
     def is_absent(sid):
+        if sid in exempt:
+            return False
         if sid in results or sid in present or sid not in section_ids:
             return False
         if marks.get((sid, week)) == "+":
@@ -983,7 +988,7 @@ def _run_context(queue: dict, course: dict) -> dict:
 
     return {"roster": roster, "present": present, "results": results, "secs": secs, "section_ids": section_ids,
             "visitors": visitors, "active": sorted(section_ids | visitors), "processed": processed,
-            "marks": marks, "is_absent": is_absent, "week": week, "target": target,
+            "marks": marks, "is_absent": is_absent, "week": week, "target": target, "exempt": exempt,
             "fb_ok": target_has_feedback(course, target), "zero_ok": target_absent_zero(course, target)}
 
 
@@ -1017,6 +1022,16 @@ def absent_preview(queue: dict) -> list[dict]:
     return [{"Student ID": sid, "Full Name": ctx["roster"][sid]["name"], "Section": ctx["roster"][sid]["section"],
              "Item": item, "Week": f"Week {ctx['week']}"}
             for sid in ctx["active"] if ctx["is_absent"](sid) and not existing.get(sid)]
+
+
+def exempt_papers(queue: dict) -> list[str]:
+    """Student IDs in this run's papers that are on the lab exemption list (lab runs only)."""
+    course = cfgmod.course(cfgmod.load(), queue["course"])
+    if course is None or not exmod.is_lab(target_component(course, queue.get("target", "quiz"))):
+        return []
+    ex = exmod.grades(course)
+    return sorted({p.get("student_id") for p in queue.get("papers", [])
+                   if not p.get("excluded") and p.get("student_id") in ex})
 
 
 def _target_item(course: dict, queue: dict) -> tuple[str | None, str | None]:
@@ -1064,11 +1079,15 @@ def apply_queue(queue: dict) -> dict:
         """Section whose session the student attended (their own one when it was part of the session)."""
         home = roster.get(sid, {}).get("section", "")
         return home if home in secs else (secs[0] if secs else section)
+    exempt = ctx["exempt"]
     summary = {"files": {}, "db": {"updated": 0, "added": 0}, "students": len(active),
-               "visitors": sorted(visitors), "present": len(present & set(active)), "absent_zeros": []}
+               "visitors": sorted(visitors), "present": len(present & set(active)), "absent_zeros": [],
+               "exempt_skipped": sorted(exempt & set(results))}
 
     def outcome(sid):
         """(score, feedback, kind): kind is 'graded', 'absent' (auto 0) or None (leave as it is)."""
+        if sid in exempt:
+            return None, "", None             # exempt from the lab: the previous lab grade counts
         is_p = sid in present
         if quiz and sid in results:
             if not is_p and processed:
@@ -1100,7 +1119,7 @@ def apply_queue(queue: dict) -> dict:
             if sid in present:
                 att[sid] = "+"
             elif sid in section_ids:
-                att[sid] = "-"
+                att[sid] = exmod.EX_MARK if sid in exempt else "-"
                 soft.add(sid)
         r = xio.write_values(att_file, f"Week #{week}", att, soft_keys=soft, term=term, course=code)
         summary["files"][att_file] = {"cells": r["cells"], "students": len(r["students"])}
@@ -1198,14 +1217,15 @@ def apply_queue(queue: dict) -> dict:
             if any_m.any():
                 if soft_absent and (db.loc[any_m, "attendance"] == "+").any():
                     continue
-                db.loc[any_m, "attendance"] = "+" if is_p else "-"
+                db.loc[any_m, "attendance"] = "+" if is_p else (exmod.EX_MARK if sid in exempt else "-")
                 db.loc[any_m, "attended_section"] = attended(sid) if is_p else ""
                 db.loc[any_m, "updated_at"] = stamp_now
                 summary["db"]["updated"] += 1
             else:
                 new_rows.append({"student_id": sid, "full_name": roster[sid]["name"] or "Student",
                                  "course_code": code, "section": home, "week": f"Week {week}",
-                                 "attendance": "+" if is_p else "-", "quiz_no": "No Quiz", "quiz_score": None,
+                                 "attendance": "+" if is_p else (exmod.EX_MARK if sid in exempt else "-"),
+                                 "quiz_no": "No Quiz", "quiz_score": None,
                                  "feedback": None, "attended_section": attended(sid) if is_p else "",
                                  "updated_at": stamp_now})
                 summary["db"]["added"] += 1

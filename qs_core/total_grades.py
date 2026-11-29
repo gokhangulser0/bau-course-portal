@@ -27,10 +27,14 @@ import portal_logic as pl
 from . import backup as bk
 from . import config as cfgmod
 from . import excel_io as xio
+from . import exemptions as exmod
 from . import standing as stmod
 from .common import DB_FILE, STATUS_FILE, clean_id, clean_section, ensure_writable, path, to_number
 
 WEIGHTED = "Weighted Grade"
+ATTENDANCE = "Attendance"          # weeks attended / weeks held, e.g. "7/9"
+STATUS = "Status"                  # "NA" = over the absence limit, "EXEMPT" = lab exemption, "-" otherwise
+TAIL = [WEIGHTED, ATTENDANCE, STATUS]
 _PREFIX = {"quiz": "Quiz", "homework": "HW", "experiment": "Exp", "project": "Project"}
 _AVG = {"quiz": "Q_avg", "homework": "HW_avg", "experiment": "Exp_avg", "project": "Project_avg"}
 
@@ -86,6 +90,7 @@ def gather(course: dict) -> tuple[list[dict], list[dict]]:
     rows = df if not df.empty else pd.DataFrame(columns=["student_id", "full_name", "section"])
     cols = columns(course)
     tables = {comp["workbook"]: xio.read_table(comp["workbook"]) for comp in cfgmod.workbook_components(course)}
+    exempt = exmod.grades(course)
     students = []
     for s in _students(course, rows):
         sid = clean_id(s.get(xio.ID_HEADER))
@@ -93,8 +98,13 @@ def gather(course: dict) -> tuple[list[dict], list[dict]]:
         quiz = pl.student_quiz_scores(mine) if not mine.empty else {}
         att = pl.student_attendance(mine) if not mine.empty else (0, 0)
         vals = {}
+        ex = exempt.get(sid)
         for c in cols:
             comp = c["comp"]
+            if ex is not None and exmod.is_lab(comp):
+                # exempt from the lab: every lab item shows EXEMPT, a single lab score (Lab Final) the old grade
+                vals[c["header"]] = exmod.EXEMPT if c["kind"] == "score" else (ex if c["kind"] == "single" else None)
+                continue
             if c["kind"] == "score" and comp["type"] == "quiz":
                 vals[c["header"]] = quiz.get(int(c["source"].split()[-1]))
             elif c["kind"] in ("score", "single"):
@@ -103,16 +113,36 @@ def gather(course: dict) -> tuple[list[dict], list[dict]]:
             elif c["kind"] == "attendance":
                 vals[c["header"]] = round(100.0 * att[0] / att[1], 2) if att[1] else None
         students.append({xio.ID_HEADER: sid, xio.NAME_HEADER: s.get(xio.NAME_HEADER) or "",
-                         xio.SECTION_HEADER: clean_section(s.get(xio.SECTION_HEADER)), "values": vals})
+                         xio.SECTION_HEADER: clean_section(s.get(xio.SECTION_HEADER)), "values": vals,
+                         "attendance": att, "exempt": ex,
+                         "status": exmod.EXEMPT if ex is not None else status(course, att)})
     return cols, students
 
 
-def python_grade(course: dict, cols: list[dict], values: dict) -> tuple[dict, float]:
+def status(course: dict, att: tuple[int, int]) -> str:
+    """NA when the student missed more weeks than the course allows; "-" otherwise (also when attendance is not
+    mandatory). Cancelled weeks are not held weeks, so they never count as absences."""
+    allowed = cfgmod.allowed_absences(course)
+    if allowed is None:
+        return "-"
+    return "NA" if att[1] - att[0] > allowed else "-"
+
+
+def attendance_text(att: tuple[int, int], exempt: float | None = None) -> str:
+    return "-" if exempt is not None else f"{att[0]}/{att[1]}"
+
+
+def python_grade(course: dict, cols: list[dict], values: dict, exempt: float | None = None) -> tuple[dict, float]:
     """The same numbers the Excel formulas produce: ({avg header: value}, weighted grade)."""
     avgs, total = {}, 0.0
     for comp in course["components"]:
         mine = [c for c in cols if c["comp"] is comp]
         if not mine:
+            continue
+        if exempt is not None and exmod.is_lab(comp):
+            if comp["type"] in ("quiz", "items"):
+                avgs[mine[-1]["header"]] = exempt
+            total += comp["weight"] * exempt / 100.0
             continue
         if comp["type"] in ("quiz", "items"):
             scores = [values.get(c["header"]) for c in mine if c["kind"] == "score"]
@@ -164,6 +194,24 @@ def _bold(cell) -> None:
     cell.font = f
 
 
+def _status_fill(ws, col: int, last_row: int) -> None:
+    """Red cell when Status is NA, green when EXEMPT. Rules rather than fixed fills, so the colour follows the
+    value (the section sheets show All Sections through link formulas)."""
+    from openpyxl.formatting.rule import FormulaRule
+    from openpyxl.styles import Font, PatternFill
+    letter = get_column_letter(col)
+    ws.conditional_formatting.add(
+        f"{letter}2:{letter}{last_row}",
+        FormulaRule(formula=[f'{letter}2="NA"'], stopIfTrue=True,
+                    fill=PatternFill(start_color="FFF4B6B6", end_color="FFF4B6B6", fill_type="solid"),
+                    font=Font(color="FF9C0006", bold=True)))
+    ws.conditional_formatting.add(
+        f"{letter}2:{letter}{last_row}",
+        FormulaRule(formula=[f'{letter}2="{exmod.EXEMPT}"'], stopIfTrue=True,
+                    fill=PatternFill(start_color="FFC6EFCE", end_color="FFC6EFCE", fill_type="solid"),
+                    font=Font(color="FF006100", bold=True)))
+
+
 def _print_setup(ws) -> None:
     """Landscape, every column on one page width, header row repeated on each printed page."""
     ws.page_setup.orientation = "landscape"
@@ -201,12 +249,12 @@ def build(course: dict) -> dict:
     aw = wb.create_sheet(xio.ALL_SECTIONS)
 
     def header_row(ws, prof, fixed):
-        heads = fixed + [c["header"] for c in cols] + [WEIGHTED]
+        heads = fixed + [c["header"] for c in cols] + TAIL
         for ci, h in enumerate(heads, start=1):
             cell = ws.cell(1, ci, h)
             kind = xio.classify(h) if h in fixed else "score"
             prof.header_style[kind].apply(cell)
-            width = prof.width_for(h) if h in fixed else max(9.0, len(h) + 3.0)
+            width = prof.width_for(h) if h in fixed else max(10.5, len(h) + 3.0)   # fits "EXEMPT"
             xio.set_column_width(ws, ci, width)
         if prof.header_height:
             ws.row_dimensions[1].height = prof.header_height
@@ -217,7 +265,9 @@ def build(course: dict) -> dict:
             kind = xio.classify(h) if ci <= 3 and xio.classify(h) in xio.FIXED_KINDS else "score"
             cell = ws.cell(r, ci)
             prof.data_style[kind].apply(cell)
-            if kind == "score":
+            if h in (ATTENDANCE, STATUS):
+                cell.number_format = "@"
+            elif kind == "score":
                 cell.number_format = "0.00" if h == WEIGHTED or h.endswith("_avg") else "0.##"
                 if h == WEIGHTED or h.endswith("_avg"):
                     _bold(cell)
@@ -236,16 +286,22 @@ def build(course: dict) -> dict:
         aw.cell(r, 3, s[xio.SECTION_HEADER])
         for c in cols:
             ci = a_heads.index(c["header"]) + 1
-            if c["kind"] == "avg":
+            if c["kind"] == "avg" and s["exempt"] is not None and exmod.is_lab(c["comp"]):
+                aw.cell(r, ci, s["exempt"])                 # previous lab grade of an exempt student
+            elif c["kind"] == "avg":
                 scores = [x for x in cols if x["comp"] is c["comp"] and x["kind"] == "score"]
                 aw.cell(r, ci, _avg_formula(c["comp"], col_of[scores[0]["header"]], col_of[scores[-1]["header"]], r))
             else:
                 aw.cell(r, ci, s["values"].get(c["header"]))
-        aw.cell(r, len(a_heads), _weighted_formula(course, cols, col_of, r))
-        avgs, grade = python_grade(course, cols, s["values"])
+        aw.cell(r, a_heads.index(WEIGHTED) + 1, _weighted_formula(course, cols, col_of, r))
+        aw.cell(r, a_heads.index(ATTENDANCE) + 1, attendance_text(s["attendance"], s["exempt"]))
+        aw.cell(r, a_heads.index(STATUS) + 1, s["status"])
+        avgs, grade = python_grade(course, cols, s["values"], s["exempt"])
         preview.append({"Student ID": s[xio.ID_HEADER], "Full Name": s[xio.NAME_HEADER],
-                        "Section": s[xio.SECTION_HEADER], **s["values"], **avgs, WEIGHTED: grade})
+                        "Section": s[xio.SECTION_HEADER], **s["values"], **avgs, WEIGHTED: grade,
+                        ATTENDANCE: attendance_text(s["attendance"], s["exempt"]), STATUS: s["status"]})
     aw.freeze_panes = "D2"
+    _status_fill(aw, a_heads.index(STATUS) + 1, len(students) + 1)
     _print_setup(aw)
     aw.auto_filter.ref = f"A1:{get_column_letter(len(a_heads))}{len(students) + 1}"
 
@@ -261,6 +317,7 @@ def build(course: dict) -> dict:
             for ci, h in enumerate(s_heads[2:], start=3):
                 ws.cell(r, ci, xio._link_formula(col_of[h], "A", "A", r))
         ws.freeze_panes = "C2"
+        _status_fill(ws, s_heads.index(STATUS) + 1, max(len(mine), 1) + 1)
         _print_setup(ws)
         if mine:
             ws.auto_filter.ref = f"A1:{get_column_letter(len(s_heads))}{len(mine) + 1}"
@@ -272,4 +329,7 @@ def build(course: dict) -> dict:
         pass
     wb.save(dest_abs)
     return {"file": dest, "students": len(students), "sections": sections, "preview": preview,
-            "columns": [c["header"] for c in cols] + [WEIGHTED]}
+            "columns": [c["header"] for c in cols] + TAIL,
+            "failed_attendance": sum(1 for s in students if s["status"] == "NA"),
+            "exempt": sum(1 for s in students if s["status"] == exmod.EXEMPT),
+            "attendance_rule": cfgmod.attendance_rule_text(course)}

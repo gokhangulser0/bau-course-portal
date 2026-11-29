@@ -57,7 +57,7 @@ TYPE_LABELS = {
 # New criterion workbooks are named <COURSE CODE>_<criterion>.xlsx (e.g. MCH2015_midterm.xlsx). Workbooks that
 # already exist keep the name stored in courses_config.json (e.g. MCH2008_finals.xlsx).
 _DEFAULT_WB_SUFFIX = {"midterm": "midterm", "final": "final", "homework": "homework", "hw": "homework",
-                      "project": "project", "experiment": "experiment"}
+                      "project": "project", "experiment": "experiment", "lab_final": "labfinal"}
 
 # The five standard evaluation criteria and how each one is stored by default
 CRITERIA = {
@@ -68,8 +68,12 @@ CRITERIA = {
     "Final": {"key": "final", "type": "single", "column": "Final"},
     # Lab experiment handouts / worksheets: one score + one feedback column per experiment
     "Experiment": {"key": "experiment", "type": "items", "column_prefix": "Exp #", "feedback": True},
+    # Final exam of the lab part (courses with a lab: experiments + lab final)
+    "Lab Final": {"key": "lab_final", "type": "single", "column": "Lab Final"},
 }
-CRITERIA_ORDER = ["Quiz", "Homework", "Experiment", "Project", "Midterm", "Final"]
+CRITERIA_ORDER = ["Quiz", "Homework", "Experiment", "Lab Final", "Project", "Midterm", "Final"]
+# The lab part of a course: a student exempt from the lab keeps a previous lab grade for all of these
+LAB_CRITERIA = ("Experiment", "Lab Final")
 
 # Attendance rule of a course: not mandatory, a maximum number of absences, or a minimum attendance percentage
 ATTENDANCE_MODES = {
@@ -260,6 +264,7 @@ def normalise_course(c: dict, code: str) -> dict:
     c["weeks"] = int(c.get("weeks") or 14)
     c.setdefault("show_standing", True)
     c["attendance_policy"] = normalise_attendance_policy(c.get("attendance_policy"), c["weeks"])
+    c["lab_exemption"] = bool(c.get("lab_exemption"))
     # Roster column that groups students into section sheets: "Section" or "Lab Section"
     if c.get("roster_section_column") not in ("Section", "Lab Section"):
         c["roster_section_column"] = "Section"
@@ -267,7 +272,21 @@ def normalise_course(c: dict, code: str) -> dict:
     wbs.setdefault("attendance", in_workbook_dir(c["term"], f"{code}_attendance.xlsx"))
     wbs.setdefault("grades", in_workbook_dir(c["term"], f"{code}_grades.xlsx"))
     c["components"] = [normalise_component(dict(x), code, c["term"]) for x in (c.get("components") or [])]
+    if c["lab_exemption"] and not lab_components(c):
+        c["lab_exemption"] = False            # nothing to be exempt from
+    if c["lab_exemption"]:
+        wbs.setdefault("exemptions", in_workbook_dir(c["term"], f"{code}_exemptionlist.xlsx"))
     return c
+
+
+def lab_components(c: dict) -> list[dict]:
+    """The lab part of a course (Experiment, Lab Final)."""
+    return [x for x in c.get("components") or [] if criterion_of(x) in LAB_CRITERIA]
+
+
+def exemption_file(c: dict) -> str | None:
+    """<term>_workbooks/<CODE>_exemptionlist.xlsx when the course has lab exemptions."""
+    return c["workbooks"].get("exemptions") if c.get("lab_exemption") else None
 
 
 def normalise_attendance_policy(p, weeks: int) -> dict:
@@ -363,12 +382,14 @@ def course_files(c: dict) -> list[str]:
     for comp in workbook_components(c):
         if comp["workbook"] not in files:
             files.append(comp["workbook"])
+    if exemption_file(c) and exemption_file(c) not in files:
+        files.append(exemption_file(c))
     return files
 
 
 def published_course_files(c: dict) -> list[str]:
     """Workbooks the student portal reads directly (pushed to GitHub)."""
-    return [comp["workbook"] for comp in workbook_components(c)]
+    return [comp["workbook"] for comp in workbook_components(c)] + ([exemption_file(c)] if exemption_file(c) else [])
 
 
 def course_for_filename(cfg: dict, filename: str) -> str | None:

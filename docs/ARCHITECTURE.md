@@ -324,7 +324,9 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   backed up before it is replaced and never published (`*_totalgrades.xlsx` is in .gitignore).
 * Columns: Student ID, Full Name, (Section in All Sections), Quiz 1..n, Q_avg, HW 1..n, HW_avg, Exp 1..n, Exp_avg,
   Project 1..n, Project_avg, Midterm, Final (only the criteria the course uses, in the configured order),
-  Attendance (%) when attendance is weighted, Weighted Grade.
+  Attendance (%) when attendance is weighted, Weighted Grade, Attendance (weeks attended / weeks held, e.g. 7/9)
+  and Status: NA when the student missed more weeks than the course's attendance rule allows (red cell, a
+  conditional format, also on the section sheets), "-" otherwise and always "-" when attendance is not mandatory.
 * Q_avg / HW_avg follow the counting rule: best N of M = sum of the N highest scores / N (missing count as 0),
   all = sum / M, evaluated = average of entered scores. Weighted Grade = sum(weight x criterion score) / 100,
   missing = 0. Averages and the weighted grade are formulas in All Sections; section sheets link to All Sections
@@ -333,3 +335,25 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
 * Sources: quizzes and attendance from grades_database.xlsx (cancelled weeks removed), every other criterion from
   its own workbook. Formatting comes from templates/component_template.xlsx; printing is landscape, one page wide.
 * `ensure_templates` now also finds the base workbooks inside the `<term>_workbooks` folders.
+
+## 21. Lab exemption (29 Nov 2026)
+
+* New standard criterion **Lab Final** (single score, `<CODE>_labfinal.xlsx`). The lab part of a course is
+  Experiment + Lab Final (`config.LAB_CRITERIA`).
+* Courses & Criteria: tick **Lab exemption** (only kept when the course has a lab criterion). Saving creates
+  `<term>_workbooks/<CODE>_exemptionlist.xlsx` with the whole class (one sheet per section, then All Sections).
+  Type the previous lab grade (0-100) in the "Exemption Grade" column of All Sections for exempt students only.
+  The list is published with the other criterion workbooks (the portal reads it).
+* Courses & Criteria → **Lab exemptions** tab: exempt students, invalid entries, and "Apply the exemption list",
+  which writes EXEMPT in the exempt students' empty lab cells (Exp #n, Lab Final; "Exempt from the lab: the
+  previous lab grade counts." in Exp feedback) and turns their recorded lab absences ('-') into EX in the attendance
+  workbook and the database. A real lab score already in a cell is kept and listed.
+* Effects for an exempt student: every lab criterion counts with the exemption grade (standing, What-If, total
+  grades); lab grading runs (experiment) skip the student (shown before and after writing), never write an automatic
+  0, and record an absence as EX. EX is not an absence: it is not a held week for that student, so the attendance
+  limit never applies. Portal: a green "Lab exemption" card, criterion cards "Exempt from the lab", weekly log chip
+  "Exempt from the lab".
+* Assumption: in a course with lab exemption the attendance recorded by the system is the lab attendance (the
+  theory part is taken separately).
+* Total grades: Exp 1..n show EXEMPT, Exp_avg and Lab Final hold the exemption grade, Attendance shows '-', Status
+  EXEMPT in green (NA stays red).
