@@ -36,7 +36,8 @@
           "count": 5,
           "rule": "all",
           "column_prefix": "HW #",
-          "workbook": "MCH2008_homework.xlsx"
+          "workbook": "MCH2008_homework.xlsx",
+          "feedback": false
         },
         {
           "label": "Midterm",
@@ -44,7 +45,8 @@
           "type": "single",
           "weight": 20.0,
           "column": "Midterm",
-          "workbook": "MCH2008_midterm.xlsx"
+          "workbook": "MCH2008_midterm.xlsx",
+          "feedback": false
         },
         {
           "label": "Final",
@@ -52,7 +54,8 @@
           "weight": 40.0,
           "type": "single",
           "column": "Final",
-          "workbook": "MCH2008_finals.xlsx"
+          "workbook": "MCH2008_finals.xlsx",
+          "feedback": false
         }
       ],
       "roster_section_column": "Section"
@@ -61,12 +64,12 @@
       "code": "MCH2015",
       "title": "Introduction to Heat and Fluid Dynamics",
       "term": "2026-2027fall",
+      "weeks": 9,
+      "show_standing": false,
       "sections": [
         "901",
         "902"
       ],
-      "weeks": 9,
-      "show_standing": false,
       "workbooks": {
         "attendance": "MCH2015_attendance.xlsx",
         "grades": "MCH2015_grades.xlsx"
@@ -76,9 +79,27 @@
           "key": "quiz",
           "label": "Quiz",
           "type": "quiz",
-          "weight": 0.0,
+          "weight": 20.0,
           "count": 5,
           "rule": "all"
+        },
+        {
+          "label": "Midterm",
+          "key": "midterm",
+          "weight": 40.0,
+          "type": "single",
+          "column": "Midterm",
+          "workbook": "MCH2015_midterms.xlsx",
+          "feedback": false
+        },
+        {
+          "label": "Final",
+          "key": "final",
+          "weight": 40.0,
+          "type": "single",
+          "column": "Final",
+          "workbook": "MCH2015_finals.xlsx",
+          "feedback": false
         }
       ],
       "roster_section_column": "Section"
