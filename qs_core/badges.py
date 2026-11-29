@@ -12,10 +12,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .common import is_blank, now, now_iso, read_json, write_json
+from .common import UPDATES_FILE, is_blank, now, now_iso, read_json, write_json
 
 NEW_DAYS = 7
-UPDATES_FILE = "portal_updates.json"
 
 
 def parse_ts(value):

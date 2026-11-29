@@ -27,7 +27,7 @@ from . import badges
 from . import dbio
 from . import term_archive
 from . import excel_io as xio
-from .common import DB_FILE, REVIEW_DIR, clean_id, clean_section, ensure_writable, now_iso, path, read_json, stamp, \
+from .common import DB_FILE, REVIEW_DIR, TERM_ARCHIVE_DIR, clean_id, clean_section, ensure_writable, now_iso, path, read_json, stamp, \
     to_number, touch_meta, write_json
 
 ABSENT_FB = "Absent - 0 points."      # same note as qs_core.absent_zeros.ABSENT_NOTE
@@ -761,7 +761,7 @@ def run_grading(job: GradingJob, api_key: str, on_event=None, cancel=None) -> di
                     question=[job.question_file] if (job.quiz and job.question_file) else [],
                     queue_id=qid, term=course.get("term"), target=job.target)
             except Exception as e:  # noqa: BLE001
-                queue["notes"].append(f"The PDFs could not be copied to term_archive/{job.course}/: {e}")
+                queue["notes"].append(f"The PDFs could not be copied to {TERM_ARCHIVE_DIR}/{job.course}/: {e}")
         queue["usage"] = tracker.as_dict()
         if queue["attendance"].get("processed"):
             reconcile_attendance(queue, roster_ids)

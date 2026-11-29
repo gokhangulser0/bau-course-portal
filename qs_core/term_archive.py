@@ -19,9 +19,9 @@ import os
 import re
 
 from . import backup as bk
-from .common import now_iso, path, read_json, write_json
+from .common import TERM_ARCHIVE_DIR, now_iso, path, read_json, write_json
 
-ROOT = "term_archive"
+ROOT = TERM_ARCHIVE_DIR
 TYPES = ("attendance", "quiz", "question", "experiment", "experiment-question", "homework", "homework-question",
          "project", "project-question", "midterm", "midterm-question", "final", "final-question")
 

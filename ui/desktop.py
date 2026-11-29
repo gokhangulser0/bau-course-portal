@@ -17,6 +17,7 @@ from qs_core import config as cfgmod
 from qs_core import grader, lan, pyenv
 from qs_core import term_archive as tarch
 from qs_core import roster as rmod
+from qs_core.common import TERM_ARCHIVE_DIR
 
 from . import admin_tabs, db_sync_ui, grading_tabs, revision_ui, setup_tabs
 from . import lan as lan_ui
@@ -70,10 +71,10 @@ def overview(cfg):
     ])
 
     q1, q2, q3, q4 = st.columns(4)
-    q1.button("Grade papers", on_click=go, args=("AI Grading",), use_container_width=True, type="primary")
-    q2.button(f"Review runs ({len(pending)})", on_click=go, args=("Review & Publish",), use_container_width=True)
-    q3.button("Import rosters", on_click=go, args=("Rosters",), use_container_width=True)
-    q4.button("Backups and archive", on_click=go, args=("Archive, Backups & Publish",), use_container_width=True)
+    q1.button("Grade papers", on_click=go, args=("AI Grading",), **ui.wide("button"), type="primary")
+    q2.button(f"Review runs ({len(pending)})", on_click=go, args=("Review & Publish",), **ui.wide("button"))
+    q3.button("Import rosters", on_click=go, args=("Rosters",), **ui.wide("button"))
+    q4.button("Backups and archive", on_click=go, args=("Archive, Backups & Publish",), **ui.wide("button"))
 
     ui.section_label("Courses")
     rows = []
@@ -86,7 +87,7 @@ def overview(cfg):
                      "Standing shown": "Yes" if c.get("show_standing") else "No",
                      "Archived PDFs": len(tarch.list_course(code))})
     if rows:
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), **ui.wide("dataframe"), hide_index=True)
     else:
         st.info("No courses yet. Import the grade-report rosters on the Rosters page or create a course on "
                 "Courses & Criteria.")
@@ -99,7 +100,7 @@ def overview(cfg):
                     f'workbooks and grades_database.xlsx.</span></div>', unsafe_allow_html=True)
         with st.expander("Show the mismatching records"):
             mdf = pd.DataFrame(mism)
-            st.dataframe(mdf.astype(str), use_container_width=True, hide_index=True)
+            st.dataframe(mdf.astype(str), **ui.wide("dataframe"), hide_index=True)
             st.caption("grades_database.xlsx is the source of truth: Sync Workbooks from Database copies its values "
                        "into the course workbooks. Make manual edits in grades_database.xlsx, not in the workbooks.")
     else:
@@ -119,7 +120,7 @@ def overview(cfg):
         ui.section_label("Waiting for review")
         st.dataframe(pd.DataFrame([{"Run": grader.queue_label(q), "Papers": len(q["papers"]),
                                     "Open flags": len(grader.open_flags(q))} for q in pending[:10]]),
-                     use_container_width=True, hide_index=True)
+                     **ui.wide("dataframe"), hide_index=True)
 
     ui.section_label("Start commands")
     c1, c2 = st.columns(2)
@@ -154,9 +155,9 @@ def absent_zeros_panel(cfg):
     if changes and st.session_state.get("az_open"):
         with st.container(border=True):
             st.markdown(f"**{len(changes)} absent record(s) will receive 0**")
-            st.dataframe(pd.DataFrame(az.summarize(changes)), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(az.summarize(changes)), **ui.wide("dataframe"), hide_index=True)
             with st.expander("Show every record"):
-                st.dataframe(pd.DataFrame(az.public(changes)).astype(str), use_container_width=True,
+                st.dataframe(pd.DataFrame(az.public(changes)).astype(str), **ui.wide("dataframe"),
                              hide_index=True)
             st.caption(f"Files: {', '.join(az.files_of(changes))}. Each file gets a stamped backup first and only "
                        f"cell values change (template formatting stays as it is). A score that is already entered "
@@ -200,7 +201,7 @@ def section_lines(cfg):
 
 def term_archive_page(cfg):
     ui.page_header("Term Archive", "PDFs saved automatically after each grading run, one folder per course.")
-    st.caption("Folder: term_archive/<COURSE_CODE>/ · names: <course>_w<week>_<section>_<type>.pdf with type attendance, quiz, question, "
+    st.caption(f"Folder: {TERM_ARCHIVE_DIR}/<COURSE_CODE>/ · names: <course>_w<week>_<section>_<type>.pdf with type attendance, quiz, question, "
                "experiment or experiment-question. A second quiz or experiment in the same week and section gets its "
                "number appended (e.g. _quiz-q5.pdf, _experiment-e3.pdf). "
                "These files contain student work and are never published to GitHub.")
@@ -221,7 +222,7 @@ def term_archive_page(cfg):
                                 "Type": (i["type"] or "").capitalize(), "Quiz": i["quiz"] or "",
                                 "Pages": i["pages"], "Size (MB)": round(i["size_bytes"] / 1e6, 2),
                                 "Source file(s)": i["sources"], "Saved": i["archived_at"][:16].replace("T", " ")}
-                               for i in shown]), use_container_width=True, hide_index=True)
+                               for i in shown]), **ui.wide("dataframe"), hide_index=True)
     pick = st.selectbox("Download:", [i["file"] for i in shown], key="ta_pick")
     it = next(i for i in shown if i["file"] == pick)
     with open(it["path"], "rb") as f:

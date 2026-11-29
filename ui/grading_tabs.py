@@ -69,7 +69,7 @@ def grading_tab(cfg):
                   f'<span><b>Warn at</b> {s["warn_pct_of_balance"]:g}% of balance</span>'
                   f'<span><b>Run caps</b> ${s["run_cost_cap_usd"]:.2f} · {int(s["run_token_cap"]):,} tokens</span></div>',
                   unsafe_allow_html=True)
-    with bal2.popover("Update balance", use_container_width=True):
+    with bal2.popover("Update balance", **ui.wide("popover")):
         amt = st.number_input("Amount (USD)", min_value=0.0, value=float(max(led["balance_usd"], 0.0)), step=1.0,
                               key="gr_bal_amt")
         note = st.text_input("Note", placeholder="e.g. Checked in the Anthropic Console", key="gr_bal_note")
@@ -185,8 +185,8 @@ def grading_tab(cfg):
                          "Size (KB)": round(len(rubric) / 1024, 1), "Pages": 1, "Image size (px)": "—",
                          "Text characters": len(rubric), "Est. input tokens": billing.text_tokens(rubric),
                          "Note": "Sent once, then read from cache"})
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-        st.dataframe(pd.DataFrame(est.lines), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), **ui.wide("dataframe"), hide_index=True)
+        st.dataframe(pd.DataFrame(est.lines), **ui.wide("dataframe"), hide_index=True)
         st.caption(f"Image tokens follow the {tier}-resolution tier of {billing.MODELS[model]['label']} "
                    f"(tokens = ⌈w/28⌉×⌈h/28⌉ after resizing). Output tokens are an average per call. "
                    f"Roster: {len(roster)} students across all sections.")
@@ -371,7 +371,7 @@ def review_tab(cfg):
                 st.warning("Some IDs on the attendance sheets were unclear or not on the roster:")
                 st.dataframe(pd.DataFrame(q["attendance"]["unknown"])[["raw", "id", "how", "file", "page"]].rename(
                     columns={"raw": "Read as", "id": "Digits", "how": "Match", "file": "File", "page": "Page"}),
-                    use_container_width=True, hide_index=True)
+                    **ui.wide("dataframe"), hide_index=True)
             opts = sorted(set(roster) | set(q["attendance"]["present"]))
             present = st.multiselect("Present students (add or remove):", opts, default=q["attendance"]["present"],
                                      format_func=lambda s: _roster_label(roster, s), disabled=not editable)
@@ -424,7 +424,7 @@ def review_tab(cfg):
             st.caption(f"{grader.target_label(q.get('target', 'quiz'))} has no written feedback: only scores are "
                        f"stored.")
         edited = st.data_editor(
-            view, use_container_width=True, hide_index=True, disabled=not editable, key=f"rev_editor_{qid}",
+            view, **ui.wide("data_editor"), hide_index=True, disabled=not editable, key=f"rev_editor_{qid}",
             column_config={"Score": st.column_config.NumberColumn(min_value=0, max_value=100, step=0.5),
                            "Feedback": st.column_config.TextColumn(width="large"),
                            "Resolved": st.column_config.CheckboxColumn(help="Mark every flag of this paper as resolved"),
@@ -447,7 +447,7 @@ def review_tab(cfg):
             left, right = st.columns([1, 1])
             with left:
                 if p.get("preview") and os.path.exists(path(p["preview"])):
-                    st.image(path(p["preview"]), caption=f"{p['file']} page {p['page_from']}", use_container_width=True)
+                    st.image(path(p["preview"]), caption=f"{p['file']} page {p['page_from']}", **ui.wide("image"))
                 else:
                     st.caption("No page preview is available for this paper.")
             with right:
@@ -456,7 +456,7 @@ def review_tab(cfg):
                     done = " (resolved)" if f.get("resolved") else ""
                     st.markdown(f"**{label}{done}:** {f['message']}")
                 if p.get("breakdown"):
-                    st.dataframe(pd.DataFrame(p["breakdown"]), hide_index=True, use_container_width=True)
+                    st.dataframe(pd.DataFrame(p["breakdown"]), hide_index=True, **ui.wide("dataframe"))
                 conf = [f"ID {p['id_confidence']}" if p.get("id_confidence") is not None else "",
                         f"score {p['score_confidence']}" if p.get("score_confidence") is not None else ""]
                 st.caption("Model confidence: " + ", ".join(x for x in conf if x) if any(conf) else "")
@@ -629,7 +629,7 @@ def regrade_panel(q, roster):
             st.dataframe(pd.DataFrame([{"Paper": pid, "Replaced at": h["at"][:16].replace("T", " "),
                                         "Previous score": h.get("score"), "Previous ID": h.get("student_id"),
                                         "Current score": next(p for p in papers if p["pid"] == pid).get("score")}
-                                       for pid, h in hist]), use_container_width=True, hide_index=True)
+                                       for pid, h in hist]), **ui.wide("dataframe"), hide_index=True)
 
 
 def applied_view(cfg, q):
@@ -665,7 +665,7 @@ def absent_table(rows, before: bool = False):
         if before:
             st.caption("Marked absent for this week and without a score. A score that is already entered "
                        "(e.g. a make-up) is kept. Feedback: \"Absent - 0 points.\" (quizzes and experiments only).")
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), **ui.wide("dataframe"), hide_index=True)
 
 
 def show_pre_push(files, message, key="pp", auto_zero=None):
@@ -694,7 +694,7 @@ def show_pre_push(files, message, key="pp", auto_zero=None):
         "File": i["file"], "Change": i["status"], "Course(s)": ", ".join(i["courses"]) or "—",
         "Week(s)": ", ".join(i["weeks"]) or "—", "Section(s)": ", ".join(i["sections"]) or "—",
         "Records / items": ", ".join(i["items"][:6]) + (" …" if len(i["items"]) > 6 else "") or "—",
-        "Changed records": i["records"] or "—"} for i in summary]), use_container_width=True, hide_index=True)
+        "Changed records": i["records"] or "—"} for i in summary]), **ui.wide("dataframe"), hide_index=True)
     with st.expander("Details per file"):
         for item in summary:
             st.markdown(f"**{item['file']}** · {item['status']}")
@@ -718,4 +718,4 @@ def _other_changes(files):
     if others:
         with st.expander(f"Other local changes not included in this push ({len(others)})"):
             st.dataframe(pd.DataFrame([{"Status": {"M": "modified", "??": "untracked", "D": "deleted"}.get(a, a),
-                                        "File": f} for a, f in others]), use_container_width=True, hide_index=True)
+                                        "File": f} for a, f in others]), **ui.wide("dataframe"), hide_index=True)

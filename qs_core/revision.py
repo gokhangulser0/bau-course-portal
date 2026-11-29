@@ -17,11 +17,11 @@ import pandas as pd
 from . import config as cfgmod
 from . import dbio
 from . import excel_io as xio
-from .common import DB_FILE, clean_id, clean_section, ensure_writable, is_blank, now_iso, path, read_json, \
+from .common import DB_FILE, REVISION_LOG_FILE, clean_id, clean_section, ensure_writable, is_blank, now_iso, path, read_json, \
     to_number, \
     touch_meta, write_json
 
-LOG_FILE = "revision_log.json"
+LOG_FILE = REVISION_LOG_FILE
 
 
 @dataclass

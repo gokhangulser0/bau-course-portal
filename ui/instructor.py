@@ -91,9 +91,9 @@ def analytics_tab(cfg):
                           .groupby("Section")["_v"].agg(["count", "mean"]).reset_index())
                     by.columns = ["Section", "Evaluated", "Average"]
                     by["Average"] = by["Average"].round(1)
-                    st.dataframe(by, use_container_width=True, hide_index=True)
+                    st.dataframe(by, **ui.wide("dataframe"), hide_index=True)
             else:
-                st.dataframe(pd.DataFrame(summary), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(summary), **ui.wide("dataframe"), hide_index=True)
             st.divider()
 
     if c:
@@ -138,7 +138,7 @@ def analytics_tab(cfg):
         st.dataframe(pd.DataFrame({
             "Quiz": [f"Quiz {int(q)}" for q in qtable["quiz_n"]], "Evaluated": qtable["count"].astype(int),
             "Average": qtable["mean"].round(1), "Median": qtable["median"].round(1)}),
-            use_container_width=True, hide_index=True)
+            **ui.wide("dataframe"), hide_index=True)
     if not wk_att.empty:
         by_sec = wk_att.groupby("section")["attendance"].apply(lambda s: f"{(s == '+').sum()}/{len(s)}")
         st.caption("Attendance by section: " + " · ".join(f"{k}: {v}" for k, v in by_sec.items()))
@@ -151,7 +151,7 @@ def analytics_tab(cfg):
         "student_id": "Student ID", "full_name": "Full Name", "section": "Section",
         "attended_section": "Attended Section", "attendance": "Attendance", "quiz_no": "Quiz",
         "quiz_score": "Score", "feedback": "Feedback"})
-    st.dataframe(view, use_container_width=True, hide_index=True)
+    st.dataframe(view, **ui.wide("dataframe"), hide_index=True)
 
 
 def missing_entries_summary(c, df_db):
@@ -183,7 +183,7 @@ def missing_entries_summary(c, df_db):
     view = cov[cov["Assessment"].isin(crit)]
     if only:
         view = view[view["Status"] == "Missing entries"]
-    st.dataframe(view, use_container_width=True, hide_index=True,
+    st.dataframe(view, **ui.wide("dataframe"), hide_index=True,
                  column_config={"Coverage": st.column_config.ProgressColumn("Coverage", min_value=0.0, max_value=100.0,
                                                                             format="%.0f%%")})
 
@@ -323,7 +323,7 @@ def no_class_section(cfg):
         return
     view = status_df.rename(columns={"course_code": "Course", "week_no": "Week", "section": "Section",
                                      "note": "Note", "created_at": "Created"})
-    st.dataframe(view, use_container_width=True, hide_index=True)
+    st.dataframe(view, **ui.wide("dataframe"), hide_index=True)
     labels = {f"{r.course_code} · Week {r.week_no} · Section {r.section}": (r.course_code, int(r.week_no), r.section)
               for r in status_df.itertuples()}
     picked = st.multiselect("Select entries to remove:", list(labels), key="ns_remove")

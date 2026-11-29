@@ -194,12 +194,24 @@ def ensure_file() -> dict:
 
 
 # ----------------------------------------------------------------------------- normalisation
-def default_workbook(code: str, comp: dict) -> str:
+def workbook_dir(term: str) -> str:
+    """Folder that holds the course workbooks of a term: "2026-2027fall" -> "26-27fall_workbooks"."""
+    t = re.sub(r"[^A-Za-z0-9_-]+", "", str(term or "").strip())
+    t = re.sub(r"^(?:\d\d)?(\d\d)-(?:\d\d)?(\d\d)", r"\1-\2", t)
+    return f"{t}_workbooks" if t else ""
+
+
+def in_workbook_dir(term: str, filename: str) -> str:
+    d = workbook_dir(term)
+    return f"{d}/{filename}" if d else filename
+
+
+def default_workbook(code: str, comp: dict, term: str = "") -> str:
     base = slug(comp.get("key") or comp.get("label"))
-    return f"{code}_{_DEFAULT_WB_SUFFIX.get(base, base)}.xlsx"
+    return in_workbook_dir(term, f"{code}_{_DEFAULT_WB_SUFFIX.get(base, base)}.xlsx")
 
 
-def normalise_component(comp: dict, code: str) -> dict:
+def normalise_component(comp: dict, code: str, term: str = "") -> dict:
     comp.setdefault("label", comp.get("key", "Component").title())
     comp["key"] = slug(comp.get("key") or comp["label"])
     comp.setdefault("type", "single")
@@ -214,10 +226,10 @@ def normalise_component(comp: dict, code: str) -> dict:
             comp["best_n"] = max(1, min(int(comp.get("best_n") or comp["count"]), comp["count"]))
     if t == "items":
         comp.setdefault("column_prefix", f"{comp['label']} #")
-        comp.setdefault("workbook", default_workbook(code, comp))
+        comp.setdefault("workbook", default_workbook(code, comp, term))
     if t == "single":
         comp.setdefault("column", comp["label"])
-        comp.setdefault("workbook", default_workbook(code, comp))
+        comp.setdefault("workbook", default_workbook(code, comp, term))
     if t in ("items", "single"):
         comp["feedback"] = has_feedback(comp)      # Experiment only; never Homework, Midterm, Final
     return comp
@@ -244,9 +256,9 @@ def normalise_course(c: dict, code: str) -> dict:
     if c.get("roster_section_column") not in ("Section", "Lab Section"):
         c["roster_section_column"] = "Section"
     wbs = c.setdefault("workbooks", {})
-    wbs.setdefault("attendance", f"{code}_attendance.xlsx")
-    wbs.setdefault("grades", f"{code}_grades.xlsx")
-    c["components"] = [normalise_component(dict(x), code) for x in (c.get("components") or [])]
+    wbs.setdefault("attendance", in_workbook_dir(c["term"], f"{code}_attendance.xlsx"))
+    wbs.setdefault("grades", in_workbook_dir(c["term"], f"{code}_grades.xlsx"))
+    c["components"] = [normalise_component(dict(x), code, c["term"]) for x in (c.get("components") or [])]
     return c
 
 
@@ -316,7 +328,8 @@ def published_course_files(c: dict) -> list[str]:
 def course_for_filename(cfg: dict, filename: str) -> str | None:
     name = filename.replace("\\", "/").split("/")[-1]
     for code, c in cfg["courses"].items():
-        if name in course_files(c) or name.upper().startswith(code.upper() + "_"):
+        names = [f.replace("\\", "/").split("/")[-1] for f in course_files(c)]
+        if name in names or name.upper().startswith(code.upper() + "_"):
             return code
     m = re.match(r"([A-Za-z]{2,6}\d{3,5})_", name)
     return m.group(1).upper() if m else None

@@ -64,7 +64,7 @@ end of term ─► archives/<TERM>.zip
   first homework is graded; before it showed 60% with homework counted as 0).
 * MCH2015 has no weights in the old code; it is configured with `show_standing: false` until weights are set in
   Course Setup.
-* Push scripts publish data files only. Use `python publish.py --code` to push application code.
+* Push scripts publish data files only. Use `python tools/publish.py --code` to push application code.
 
 ## 5. Update (24 Nov 2026): university roster export and LAN testing
 
@@ -202,7 +202,7 @@ end of term ─► archives/<TERM>.zip
   for every file, makes stamped backups, writes only cell values (template formatting unchanged) and updates
   the database. The week of each quiz comes from the database; experiment weeks come from applied grading
   runs. Desktop: Overview -> **Sync Absent Zeros** (preview, confirm, then pre-push preview).
-  Command line: `python sync_absent_zeros.py` (preview) / `python sync_absent_zeros.py --apply`.
+  Command line: `python tools/sync_absent_zeros.py` (preview) / `python tools/sync_absent_zeros.py --apply`.
 * **First backfill (25 Nov 2026):** 251 records (MCH2008: 140, MCH2015: 111) in `MCH2008_grades.xlsx`,
   `MCH2015_grades.xlsx` and `grades_database.xlsx`; old "Absent from class." / "Absent." notes were replaced
   with "Absent - 0 points.".
@@ -224,7 +224,7 @@ workbooks follow the database (`qs_core/db_sync.py`); the database is only read.
 * Every workbook: open-Excel check, stamped backup `<TERM>_<COURSE>_<YYYYMMDD_HHMMSS>_<file>`, value-only
   writes (template formatting unchanged). The workbooks are git-ignored, so nothing is pushed.
 * Desktop: Overview (under the mismatch alert) and Archive, Backups & Publish -> Workbook sync ->
-  **Sync Workbooks from Database** (preview, confirm, write). Command line: `python sync_workbooks.py [--apply]`.
+  **Sync Workbooks from Database** (preview, confirm, write). Command line: `python tools/sync_workbooks.py [--apply]`.
 * Grade Revision reads quiz scores and feedback from the database first.
 * Sync Absent Zeros keeps the database's own note (e.g. "signature missing") when the database already has 0.
 
@@ -285,3 +285,20 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   gets this name when the course is saved; existing workbooks keep their stored name (e.g. `MCH2008_finals.xlsx`).
 * A course without students yet gets its workbooks with the first class-list import (Rosters -> Semester Import).
 * 29 Nov 2026: `MCH2015_midterm.xlsx` and `MCH2015_final.xlsx` created (75 students, sections 901 and 902).
+
+## 18. Folder layout and Streamlit width (29 Nov 2026)
+
+* `quiz_system_claude/` root now holds only the launchers, `app.py`, `local_app.py`, `requirements.txt` and the
+  code folders. Data lives in:
+  * `portal_data/`: grades_database.xlsx, courses_config.json, announcements.json, class_status.csv,
+    portal_meta.json, portal_updates.json (read by the web portal, published to GitHub).
+  * `<term>_workbooks/` (for example `26-27fall_workbooks/` for term 2026-2027fall): every course workbook of that term. New criteria
+    and new courses create their workbook in the folder of the course's term.
+  * `local/`: backups, review_queue, archives, term_archive, billing_ledger.json, revision_log.json, rubric.txt
+    (this computer only; ignored by git).
+  * `input/rosters/`: university roster exports. `tools/`: command-line helpers (`python tools/<name>.py`).
+* `tidy_workspace.py` moves an existing workspace into this layout once (preview, y/N, lock check, git mv),
+  rewrites the workbook paths in courses_config.json and the review-queue paths, then deletes itself.
+  The code still finds files in the old root locations, so nothing breaks before it is run.
+* `use_container_width` is replaced by `width="stretch"` on Streamlit versions that support it (`ui.wide()`),
+  which removes the deprecation warning in the console; older versions keep the old argument.

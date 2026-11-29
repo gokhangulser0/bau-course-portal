@@ -103,6 +103,25 @@ def latest_backup() -> BackupEntry | None:
     return items[0] if items else None
 
 
+def locate(name: str) -> str:
+    """Workspace-relative location of a file known by its name: the course workbooks (in their term folder),
+    the portal data and local files; falls back to the workspace root."""
+    from . import common as _c
+    known = [_c.CONFIG_FILE, _c.DB_FILE, _c.STATUS_FILE, _c.META_FILE, _c.ANNOUNCEMENTS_FILE, _c.UPDATES_FILE,
+             _c.LEDGER_FILE, _c.RUBRIC_FILE, _c.REVISION_LOG_FILE]
+    try:
+        from . import config as _cfgmod
+        cfg = _cfgmod.load()
+        for c in cfg["courses"].values():
+            known += _cfgmod.course_files(c)
+    except Exception:  # noqa: BLE001
+        pass
+    for k in known:
+        if k.replace("\\", "/").split("/")[-1] == name:
+            return k
+    return name
+
+
 def restore(backup_name: str) -> tuple[str, str | None]:
     """Roll a file back to `backup_name`. The current version is backed up first.
     Returns (restored_path, safety_backup_path)."""
@@ -112,7 +131,7 @@ def restore(backup_name: str) -> tuple[str, str | None]:
     src = path(BACKUP_DIR, backup_name)
     if not os.path.exists(src):
         raise FileNotFoundError(f"Backup not found: {backup_name}")
-    target = path(m.group("orig"))
+    target = path(locate(m.group("orig")))
     safety = backup_file(target, term=m.group("term"), course=m.group("course"))
     shutil.copy2(src, target)
     return target, safety

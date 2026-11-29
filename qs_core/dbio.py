@@ -77,6 +77,7 @@ def write(p=None, records: pd.DataFrame | None = None, roster: pd.DataFrame | No
         roster = read_roster(p)
     if backup and os.path.exists(p):
         bk.backup_file(p, term=term, course="GLOBAL")
+    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
     sheet = records_sheet_name(p) if os.path.exists(p) else "Sheet1"
     tmp = p + ".tmp.xlsx"
     with pd.ExcelWriter(tmp, engine="openpyxl") as xw:

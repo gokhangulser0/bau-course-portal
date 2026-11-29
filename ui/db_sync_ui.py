@@ -32,14 +32,14 @@ def render(cfg, key: str = "dbs", show_status: bool = True):
         st.session_state[f"{key}_show"] = True
     if skipped:
         with st.expander(f"Records that cannot be synced ({len(skipped)})"):
-            st.dataframe(pd.DataFrame(skipped), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(skipped), **ui.wide("dataframe"), hide_index=True)
     if not (changes and st.session_state.get(f"{key}_show")):
         return
     with st.container(border=True):
         st.markdown(f"**{len(changes)} workbook cell(s) will be updated from grades_database.xlsx**")
-        st.dataframe(pd.DataFrame(db_sync.summarize(changes)), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(db_sync.summarize(changes)), **ui.wide("dataframe"), hide_index=True)
         with st.expander("Show every cell"):
-            st.dataframe(pd.DataFrame(db_sync.public(changes)).astype(str), use_container_width=True,
+            st.dataframe(pd.DataFrame(db_sync.public(changes)).astype(str), **ui.wide("dataframe"),
                          hide_index=True)
         st.checkbox("Also clear workbook values that are empty or missing in the database", value=clear,
                     key=f"{key}_clear",

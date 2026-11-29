@@ -134,6 +134,24 @@ def mtime(rel: str) -> float:
     return os.path.getmtime(p) if os.path.exists(p) else 0.0
 
 
+# ----------------------------------------------------------------------------- full-width elements
+def _st_version() -> tuple:
+    try:
+        return tuple(int(x) for x in st.__version__.split(".")[:2])
+    except (AttributeError, ValueError):
+        return (0, 0)
+
+
+# Streamlit version in which each element got width="stretch" (use_container_width is deprecated there)
+_STRETCH_SINCE = {"button": (1, 48), "popover": (1, 48), "dataframe": (1, 49), "data_editor": (1, 49),
+                  "image": (1, 49), "altair_chart": (1, 51)}
+
+
+def wide(kind: str) -> dict:
+    """Keyword arguments for a full-width element on the installed Streamlit version."""
+    return {"width": "stretch"} if _st_version() >= _STRETCH_SINCE[kind] else {"use_container_width": True}
+
+
 # ----------------------------------------------------------------------------- cached loaders
 # The file's modification time is a normal parameter (no leading underscore): Streamlit leaves parameters that
 # start with "_" out of the cache key, and then a changed file would only show after the TTL expired.

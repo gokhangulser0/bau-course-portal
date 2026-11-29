@@ -25,7 +25,7 @@ import pandas as pd
 from . import config as cfgmod
 from . import dbio
 from . import excel_io as xio
-from .common import DB_FILE, REVIEW_DIR, clean_id, clean_section, ensure_writable, is_blank, now_iso, path, \
+from .common import DB_FILE, META_FILE, REVIEW_DIR, clean_id, clean_section, ensure_writable, is_blank, now_iso, path, \
     read_json, to_number, touch_meta
 
 ABSENT_NOTE = "Absent - 0 points."
@@ -317,5 +317,5 @@ def apply(cfg: dict, changes: list[dict] | None = None) -> dict:
         result["files"].append(DB_FILE)
         result["log"].append(f"{DB_FILE}: {len(db_changes) - len(new_rows)} record(s) updated, "
                              f"{len(new_rows)} added.")
-    result["publish"] = sorted(set(result["publish"]) | ({DB_FILE, "portal_meta.json"} if db_changes else set()))
+    result["publish"] = sorted(set(result["publish"]) | ({DB_FILE, META_FILE} if db_changes else set()))
     return result

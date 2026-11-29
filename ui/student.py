@@ -287,7 +287,7 @@ def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_g
     trend = pl.trend_frame(rows, stats, course) if not rows.empty else pd.DataFrame()
     if not trend.empty:
         st.markdown("#### Your Quiz Scores vs. Class Average")
-        st.altair_chart(trend_chart(trend), use_container_width=True)
+        st.altair_chart(trend_chart(trend), **ui.wide("altair_chart"))
 
     if results and c.get("show_standing"):
         whatif_block(results, qscores, sid, course)
@@ -432,6 +432,6 @@ def render():
                 ui.metric_card("Class median", fmt_num(s["median"])),
                 ui.metric_card("Students evaluated", str(s["n"])),
             ])
-            st.altair_chart(hist_chart(hist), use_container_width=True)
+            st.altair_chart(hist_chart(hist), **ui.wide("altair_chart"))
             if mine is not None:
                 st.caption("The orange bar is the score range you are in.")

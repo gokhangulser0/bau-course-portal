@@ -10,6 +10,8 @@ import os
 
 from qs_core import lan, pyenv
 
+from . import common as ui
+
 
 def _option(name, default=None):
     try:
@@ -64,7 +66,7 @@ def render():
         st.code(best["URL"], language=None)
         if not lan_up:
             st.caption("These URLs work once the web portal is started with the LAN command below.")
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True,
+        st.dataframe(pd.DataFrame(rows), **ui.wide("dataframe"), hide_index=True,
                      column_config={"URL": st.column_config.LinkColumn("URL")})
         st.caption("'Server answers on it' is checked from this computer. A 'Yes' means the app is listening on "
                    "that address; if another device still cannot connect, the firewall or the network is blocking it.")
@@ -136,7 +138,7 @@ def python_section(port: int):
             st.dataframe(pd.DataFrame([{"Interpreter": f["executable"], "Python": f["version"],
                                         "Streamlit": f["streamlit"] or "not installed", "Found via": f["source"],
                                         "Start with": f["command"]} for f in found]),
-                         use_container_width=True, hide_index=True)
+                         **ui.wide("dataframe"), hide_index=True)
             if not any(f["streamlit"] for f in found):
                 st.warning("None of these interpreters has Streamlit. Run `run_lan.bat -Setup` to create a local "
                            ".venv with every requirement.")

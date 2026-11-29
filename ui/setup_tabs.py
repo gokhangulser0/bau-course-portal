@@ -73,7 +73,7 @@ def term_block(cfg):
             st.caption(f"In term list: {', '.join(found['terms']) or 'no'} · active: {'yes' if found['active'] else 'no'}"
                        f" · courses using it: {', '.join(found['courses']) or 'none'}")
             if found["files"]:
-                st.dataframe(pd.DataFrame({"File": found["files"]}), use_container_width=True, hide_index=True,
+                st.dataframe(pd.DataFrame({"File": found["files"]}), **ui.wide("dataframe"), hide_index=True,
                              height=min(240, 38 + 35 * len(found["files"])))
             others = [t for t in cfg["terms"] if termclean.normalise_term(t) != termclean.normalise_term(pick)]
             fb = st.selectbox("New active term (if needed)", others or [""], key="tc_fb")
@@ -186,7 +186,7 @@ def _course_form(cfg, pick, c):
         cfgmod.normalise_course(new, code)
         for comp in cfgmod.workbook_components(new):
             if not os.path.exists(path(comp["workbook"])):      # not created yet: use <CODE>_<criterion>.xlsx
-                comp["workbook"] = cfgmod.default_workbook(code, comp)
+                comp["workbook"] = cfgmod.default_workbook(code, comp, new.get("term", ""))
         problems = cfgmod.validate_course(new)
         hard = [p for p in problems if "weights add up" not in p]
         if hard:
@@ -230,7 +230,7 @@ def _workbooks_panel(cfg, pick, c):
         n = len(xio.read_students(f)) if exists else 0
         rows.append({"Workbook": f, "Exists": "Yes" if exists else "No", "Students": n,
                      "Published to portal": "Yes" if f in cfgmod.published_course_files(c) else "No (local only)"})
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), **ui.wide("dataframe"), hide_index=True)
     missing = [r["Workbook"] for r in rows if r["Exists"] == "No"]
     if missing:
         current = rmod.existing_students(c)
@@ -319,7 +319,7 @@ def semester_import_section(cfg):
         return
     prev = pd.DataFrame(semi.preview(cfg, res))
     prev.insert(0, "Import", True)
-    edited = st.data_editor(prev, hide_index=True, use_container_width=True, key=f"semi_prev_{group_col}",
+    edited = st.data_editor(prev, hide_index=True, **ui.wide("data_editor"), key=f"semi_prev_{group_col}",
                             disabled=[c for c in prev.columns if c != "Import"],
                             column_config={"Import": st.column_config.CheckboxColumn(help="Create or update this course")})
     chosen = [r["Course"] for _, r in edited.iterrows() if r["Import"]]
@@ -423,7 +423,7 @@ def _roster_sync(cfg):
         add_secs = st.checkbox("Add the new section(s) to the course configuration", value=True,
                                key=f"ro_addsec_{code}")
     with st.expander(f"Roster preview ({len(roster)} students)"):
-        st.dataframe(roster, use_container_width=True, hide_index=True)
+        st.dataframe(roster, **ui.wide("dataframe"), hide_index=True)
 
     d = rmod.diff_roster(c, roster)
     st.markdown("##### Changes before applying")
@@ -438,19 +438,19 @@ def _roster_sync(cfg):
                 + ", ".join(d.missing_files))
     if d.added:
         st.markdown("**Newly added students**")
-        st.dataframe(pd.DataFrame(d.added), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(d.added), **ui.wide("dataframe"), hide_index=True)
     if d.dropped:
         st.markdown("**Dropped / missing from the roster**")
-        st.dataframe(pd.DataFrame(d.dropped), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(d.dropped), **ui.wide("dataframe"), hide_index=True)
     if d.section_changes:
         st.markdown("**Section changes**")
         st.dataframe(pd.DataFrame([{"Student ID": x["Student ID"], "Full Name": x["Full Name"],
                                     "Change": f"{x['from']} -> {x['to']}"} for x in d.section_changes]),
-                     use_container_width=True, hide_index=True)
+                     **ui.wide("dataframe"), hide_index=True)
     if d.name_changes:
         st.markdown("**Name corrections**")
         st.dataframe(pd.DataFrame(d.name_changes).rename(columns={"old": "Current name", "new": "Roster name"}),
-                     use_container_width=True, hide_index=True)
+                     **ui.wide("dataframe"), hide_index=True)
     if not d.has_changes:
         st.success("The workbooks already match this roster.")
         return

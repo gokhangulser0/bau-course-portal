@@ -3,6 +3,7 @@ process_week.py
 *_attendance.xlsx
 *_grades.xlsx
 # local-only working data
+local/
 backups/
 archives/
 review_queue/

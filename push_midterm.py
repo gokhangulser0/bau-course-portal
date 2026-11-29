@@ -1,29 +1,11 @@
-import subprocess
-import os
+"""Publish the midterm workbook(s) and the portal configuration (thin wrapper around publish.py)."""
+import sys
 
-MIDTERM_FILE = "MCH2008_midterm.xlsx"
+from publish import run
+from qs_core import config as cfgmod
+from qs_core.common import CONFIG_FILE
 
-if not os.path.exists(MIDTERM_FILE):
-    print(f"Hata: '{MIDTERM_FILE}' dosyası klasörde bulunamadı!")
-    exit(1)
-
-print(f"🚀 Değişiklikler ve '{MIDTERM_FILE}' GitHub'a gönderiliyor...")
-try:
-    # Sadece tek dosya değil, app.py dahil tüm güncellemeleri sahneye al
-    subprocess.run(["git", "add", "."], check=True)
-
-    commit_res = subprocess.run(
-        ["git", "commit", "-m", "Update portal app and midterm records"],
-        capture_output=True,
-        text=True
-    )
-
-    if "nothing to commit" in commit_res.stdout.lower() or "nothing to commit" in commit_res.stderr.lower():
-        print("ℹ️ Kaydedilmiş yeni bir değişiklik bulunamadı (dosyalar zaten güncel).")
-    else:
-        # Doğrudan güncel paketi gönder
-        subprocess.run(["git", "push", "origin", "main", "--force"], check=True)
-        print("✅ Başarılı: app.py ve vize notları GitHub'a yüklendi! Portal ~15 saniye içinde güncellenecektir.")
-
-except Exception as e:
-    print(f"⚠️ Hata: {e}")
+cfg = cfgmod.load()
+files = [c["workbook"] for course in cfg["courses"].values() for c in course["components"]
+         if c["type"] == "single" and "midterm" in (c["key"] + c.get("column", "")).lower()]
+sys.exit(run(files + [CONFIG_FILE], "Update midterm records"))

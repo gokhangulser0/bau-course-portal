@@ -10,7 +10,7 @@ from qs_core import archive as arch
 from qs_core import backup as bk
 from qs_core import billing
 from qs_core import gitops
-from qs_core.common import path
+from qs_core.common import ARCHIVE_DIR, path
 
 from . import common as ui
 from .grading_tabs import show_pre_push
@@ -61,9 +61,9 @@ def _archive_panel(cfg):
     total = sum(os.path.getsize(path(f)) for f in files_t)
     with st.expander(f"Files that will be included ({len(files_t)} files, {total / 1e6:.1f} MB)"):
         st.dataframe(pd.DataFrame({"File": files_t, "Size (KB)": [round(os.path.getsize(path(f)) / 1024) for f in files_t]}),
-                     use_container_width=True, hide_index=True)
-    if os.path.exists(path("archives", f"{term}.zip")):
-        st.info(f"archives/{term}.zip already exists; it will be backed up and replaced.")
+                     **ui.wide("dataframe"), hide_index=True)
+    if os.path.exists(path(ARCHIVE_DIR, f"{term}.zip")):
+        st.info(f"{ARCHIVE_DIR}/{term}.zip already exists; it will be backed up and replaced.")
     if st.button(f"Create {term}.zip", type="primary", disabled=not files_t):
         try:
             res = arch.make_archive(term, inc_in, inc_rv)
@@ -92,7 +92,7 @@ def _backups_panel(cfg):
     shown = [b for b in items if pick == "(all files)" or b.original == pick]
     st.dataframe(pd.DataFrame([{"Backup": b.name, "Original file": b.original, "Term": b.term, "Course": b.course,
                                 "Time": b.pretty_time, "Size (KB)": round(b.size / 1024)} for b in shown[:200]]),
-                 use_container_width=True, hide_index=True)
+                 **ui.wide("dataframe"), hide_index=True)
     sel = st.selectbox("Backup to restore:", [b.name for b in shown[:200]])
     ok = st.checkbox(f"Replace the current file with this backup")
     if st.button("Restore backup", disabled=not ok):
@@ -118,7 +118,7 @@ def billing_tab(cfg):
         m1.metric("Estimated remaining balance", f"${led['balance_usd']:.2f}")
         m2.metric("Total spent (recorded runs)", f"${led['total_spent_usd']:.2f}")
         m3.metric("Balance last set", (led.get("balance_set_at") or "—")[:16].replace("T", " "))
-        st.caption("The ledger is local (billing_ledger.json, not published). Grading runs subtract their measured cost. "
+        st.caption("The ledger is local (local/billing_ledger.json, not published). Grading runs subtract their measured cost. "
                    "Set the balance from the Anthropic Console now and then to keep it exact.")
         b1, b2 = st.columns(2)
         with b1.form("set_balance"):
@@ -160,6 +160,6 @@ def billing_tab(cfg):
                                         "cache_write_tokens": "Cache write", "previous_usd": "Previous balance"})
             hist["Type"] = hist["Type"].map({"set_balance": "Balance set", "top_up": "Top-up",
                                              "grading_run": "Grading run"}).fillna(hist["Type"])
-            st.dataframe(hist, use_container_width=True, hide_index=True)
+            st.dataframe(hist, **ui.wide("dataframe"), hide_index=True)
         if not led["history"]:
             st.caption("No entries yet.")

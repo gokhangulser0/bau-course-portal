@@ -1,5 +1,5 @@
 """Single shared helper for publishing to GitHub (replaces the copy-pasted commit/push logic in
-the old push_* helper scripts and process_week.py).
+the old push_* helper scripts and tools/process_week.py).
 
 publish() works in one of three modes:
   git         local clone (instructor PC): git add / commit / pull --rebase / push (never --force)
@@ -15,12 +15,11 @@ import re
 import subprocess
 
 from . import config as cfgmod
-from .common import (ANNOUNCEMENTS_FILE, BASE_DIR, CONFIG_FILE, DB_FILE, META_FILE, STATUS_FILE, clean_id,
-                     path)
+from .common import (ANNOUNCEMENTS_FILE, BASE_DIR, CONFIG_FILE, DB_FILE, META_FILE, STATUS_FILE, UPDATES_FILE,
+                     clean_id, path)
 
-CODE_PATHS = ["app.py", "portal_logic.py", "qs_core", "ui", "requirements.txt", ".gitignore", "templates",
-              "publish.py", "import_rosters.py",
-              "run_lan.bat", "run_lan.ps1", "run_lan.sh", "desktop_app.py",
+CODE_PATHS = ["app.py", "portal_logic.py", "qs_core", "ui", "tools", "docs", "requirements.txt", ".gitignore",
+              "templates", "run_lan.bat", "run_lan.ps1", "run_lan.sh", "desktop_app.py",
               "run_desktop.bat", "run_desktop.sh"]
 
 
@@ -51,7 +50,7 @@ def excel_locked(rel: str) -> bool:
 def publishable_files(cfg: dict | None = None) -> list[str]:
     """Data files the student portal reads."""
     cfg = cfg or cfgmod.load()
-    files = [DB_FILE, META_FILE, STATUS_FILE, ANNOUNCEMENTS_FILE, CONFIG_FILE, "portal_updates.json"]
+    files = [DB_FILE, META_FILE, STATUS_FILE, ANNOUNCEMENTS_FILE, CONFIG_FILE, UPDATES_FILE]
     for c in cfg["courses"].values():
         for f in cfgmod.published_course_files(c):
             if f not in files:

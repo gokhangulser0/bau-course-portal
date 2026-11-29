@@ -318,6 +318,7 @@ def build_workbook(dest: str, kind: str, course: dict, students: list[dict], com
     students: [{"Student ID", "Full Name", "Section", "Department"}]
     """
     dest_abs = dest if os.path.isabs(dest) else path(dest)
+    os.makedirs(os.path.dirname(dest_abs) or ".", exist_ok=True)
     ensure_writable(dest_abs)
     if os.path.exists(dest_abs):
         if not overwrite:

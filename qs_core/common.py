@@ -11,25 +11,46 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 LOCAL_TZ = "Europe/Istanbul"
 
-# Global data files (relative to BASE_DIR)
-CONFIG_FILE = "courses_config.json"
-DB_FILE = "grades_database.xlsx"
-STATUS_FILE = "class_status.csv"
-META_FILE = "portal_meta.json"
-ANNOUNCEMENTS_FILE = "announcements.json"
-LEDGER_FILE = "billing_ledger.json"
-RUBRIC_FILE = "rubric.txt"
-
-BACKUP_DIR = "backups"
-ARCHIVE_DIR = "archives"
-REVIEW_DIR = "review_queue"
-TEMPLATE_DIR = "templates"
-INPUT_DIR = "input"
-
-
 def path(*parts: str) -> str:
     """Absolute path inside the workspace."""
     return os.path.join(BASE_DIR, *parts)
+
+
+# ----------------------------------------------------------------------------- folder layout
+#   portal_data/            files the web portal reads (published to GitHub)
+#   <term>_workbooks/       course workbooks of a term (see config.workbook_dir)
+#   local/                  this computer only: backups, review queues, ledger, rubric, archives
+#   input/                  scans, attendance sheets, roster exports (input/rosters)
+#   tools/                  command-line helpers
+DATA_DIR = "portal_data"
+LOCAL_DIR = "local"
+
+
+def _loc(new: str, old: str) -> str:
+    """The new location, unless only the old (pre-tidy) one exists yet: the app keeps working before and after
+    tidy_workspace.py moved the files, and on a portal that still has the old layout."""
+    if os.path.exists(path(new)) or not os.path.exists(path(old)):
+        return new
+    return old
+
+
+# Global data files (relative to BASE_DIR, forward slashes so the same names work as git paths)
+CONFIG_FILE = _loc(f"{DATA_DIR}/courses_config.json", "courses_config.json")
+DB_FILE = _loc(f"{DATA_DIR}/grades_database.xlsx", "grades_database.xlsx")
+STATUS_FILE = _loc(f"{DATA_DIR}/class_status.csv", "class_status.csv")
+META_FILE = _loc(f"{DATA_DIR}/portal_meta.json", "portal_meta.json")
+ANNOUNCEMENTS_FILE = _loc(f"{DATA_DIR}/announcements.json", "announcements.json")
+UPDATES_FILE = _loc(f"{DATA_DIR}/portal_updates.json", "portal_updates.json")
+LEDGER_FILE = _loc(f"{LOCAL_DIR}/billing_ledger.json", "billing_ledger.json")
+RUBRIC_FILE = _loc(f"{LOCAL_DIR}/rubric.txt", "rubric.txt")
+REVISION_LOG_FILE = _loc(f"{LOCAL_DIR}/revision_log.json", "revision_log.json")
+
+BACKUP_DIR = _loc(f"{LOCAL_DIR}/backups", "backups")
+ARCHIVE_DIR = _loc(f"{LOCAL_DIR}/archives", "archives")
+REVIEW_DIR = _loc(f"{LOCAL_DIR}/review_queue", "review_queue")
+TERM_ARCHIVE_DIR = _loc(f"{LOCAL_DIR}/term_archive", "term_archive")
+TEMPLATE_DIR = "templates"
+INPUT_DIR = "input"
 
 
 def zone(name: str = LOCAL_TZ):
