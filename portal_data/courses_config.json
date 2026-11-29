@@ -15,8 +15,8 @@
         "902"
       ],
       "workbooks": {
-        "attendance": "MCH2008_attendance.xlsx",
-        "grades": "MCH2008_grades.xlsx"
+        "attendance": "26-27fall_workbooks/MCH2008_attendance.xlsx",
+        "grades": "26-27fall_workbooks/MCH2008_grades.xlsx"
       },
       "components": [
         {
@@ -36,7 +36,7 @@
           "count": 5,
           "rule": "all",
           "column_prefix": "HW #",
-          "workbook": "MCH2008_homework.xlsx",
+          "workbook": "26-27fall_workbooks/MCH2008_homework.xlsx",
           "feedback": false
         },
         {
@@ -45,7 +45,7 @@
           "type": "single",
           "weight": 20.0,
           "column": "Midterm",
-          "workbook": "MCH2008_midterm.xlsx",
+          "workbook": "26-27fall_workbooks/MCH2008_midterm.xlsx",
           "feedback": false
         },
         {
@@ -54,7 +54,7 @@
           "weight": 40.0,
           "type": "single",
           "column": "Final",
-          "workbook": "MCH2008_finals.xlsx",
+          "workbook": "26-27fall_workbooks/MCH2008_finals.xlsx",
           "feedback": false
         }
       ],
@@ -71,8 +71,8 @@
         "902"
       ],
       "workbooks": {
-        "attendance": "MCH2015_attendance.xlsx",
-        "grades": "MCH2015_grades.xlsx"
+        "attendance": "26-27fall_workbooks/MCH2015_attendance.xlsx",
+        "grades": "26-27fall_workbooks/MCH2015_grades.xlsx"
       },
       "components": [
         {
@@ -89,7 +89,7 @@
           "weight": 40.0,
           "type": "single",
           "column": "Midterm",
-          "workbook": "MCH2015_midterm.xlsx",
+          "workbook": "26-27fall_workbooks/MCH2015_midterm.xlsx",
           "feedback": false
         },
         {
@@ -98,7 +98,7 @@
           "weight": 40.0,
           "type": "single",
           "column": "Final",
-          "workbook": "MCH2015_final.xlsx",
+          "workbook": "26-27fall_workbooks/MCH2015_final.xlsx",
           "feedback": false
         }
       ],
