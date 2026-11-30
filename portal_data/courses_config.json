@@ -11,10 +11,11 @@
       "weeks": 9,
       "show_standing": true,
       "attendance_policy": {
-        "mode": "none",
-        "max_absences": 4,
+        "mode": "max_absences",
+        "max_absences": 2,
         "min_percent": 70.0
       },
+      "lab_exemption": false,
       "sections": [
         "901",
         "902"
@@ -63,8 +64,7 @@
           "feedback": false
         }
       ],
-      "roster_section_column": "Section",
-      "lab_exemption": false
+      "roster_section_column": "Section"
     },
     "MCH2015": {
       "code": "MCH2015",
