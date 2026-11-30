@@ -131,6 +131,9 @@ CSS = """
     .att-limit .att-bar > div, .att-over .att-bar > div { background: #d9534f; }
     .att-over .att-msg { font-weight: 600; }
     .att-exempt { border-color: rgba(89,161,79,0.5); background: rgba(89,161,79,0.08); }
+    .att-letter { border-color: rgba(78,121,167,0.55); background: rgba(78,121,167,0.08); }
+    .att-letter .att-count { font-size: 1.5rem; }
+    .att-letter .att-count small { font-size: 0.85rem; font-weight: 600; opacity: 0.75; }
 
     /* Phones: one column, smaller type, no wasted padding */
     @media (max-width: 640px) {

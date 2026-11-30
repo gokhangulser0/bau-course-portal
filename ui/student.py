@@ -11,8 +11,9 @@ from qs_core import announcements as annmod
 from qs_core import badges
 from qs_core import config as cfgmod
 from qs_core import exemptions as exmod
+from qs_core import letters as lgmod
 from qs_core import standing as stmod
-from qs_core.common import clean_id, clean_section
+from qs_core.common import CONFIG_FILE, DB_FILE, clean_id, clean_section
 
 from . import common as ui
 
@@ -63,6 +64,62 @@ def absence_card(a: dict) -> str:
             f'<div class="att-bar"><div style="width:{pct}%"></div></div>'
             f'<div class="att-msg">{esc(absence_message(a))}</div>'
             f'<div class="att-rule">{esc(a["rule"])}{rate}</div></div>')
+
+
+# ----------------------------------------------------------------------------- letter grade estimate
+def weighted_average(c, sid, df_db, tables) -> float | None:
+    """The student's weighted average over the graded part (0-100), as on the Overview."""
+    rows = course_rows(df_db, sid, c["code"])
+    q = pl.student_quiz_scores(rows)
+    section = pl.student_section(rows) if not rows.empty else ""
+    held = pl.held_quizzes(df_db, c["code"], section) | set(q) if section else set(q)
+    res = stmod.compute(c, sid, q, held, tables, attendance=pl.student_attendance(rows),
+                        exempt_grade=exmod.grades_from_tables(c, tables).get(sid))
+    earned, base = stmod.totals(res)
+    return 100.0 * earned / base if base else None
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _class_averages(code, stamp, _c, _df_db, _tables) -> list[float]:
+    """Weighted averages of every student of the course (for the T-score). `stamp` keys the cache to the data."""
+    ids = sorted(set(_df_db.loc[_df_db["course_code"] == code, "student_id"])) if not _df_db.empty else []
+    out = []
+    for sid in ids:
+        v = weighted_average(_c, sid, _df_db, _tables)
+        if v is not None:
+            out.append(round(v, 4))
+    return out
+
+
+def class_stats(c, df_db, tables):
+    lg = c.get("letter_grade") or {}
+    if lg.get("method") != "tscore":
+        return None
+    stamp = (ui.mtime(DB_FILE), ui.mtime(CONFIG_FILE),
+             tuple(sorted((k, ui.mtime(k)) for k in tables)))
+    return lgmod.class_stats(_class_averages(c["code"], stamp, c, df_db, tables))
+
+
+def letter_card(est: dict, score: float, absence: dict | None) -> str:
+    if est["method"] == "tscore":
+        basis = f"T-score {est['value']:.1f} from your weighted average {score:.1f} and the class average"
+    else:
+        basis = f"from your weighted average so far: {score:.1f} / 100"
+    nxt = ""
+    if est["next"]:
+        up, _need = est["next"]
+        nxt = (f"<div class='att-rule'>Next letter {esc(up)}: about {est['gap']:.1f} more point"
+               f"{'s' if round(est['gap'], 1) != 1 else ''} of weighted average.</div>")
+    warn = ""
+    if absence and absence["level"] == "over":
+        warn = ("<div class='att-msg'><b>You are over the attendance limit of this course, which can lead to a "
+                "failing grade whatever the scores.</b></div>")
+    fb = (" The class is still too small for the curve, so fixed ranges are used." if est["fallback"] else "")
+    return (f'<div class="att-card att-letter"><div class="att-head"><span>Letter grade estimate</span>'
+            f'<span class="att-count">{esc(est["letter"])} <small>· GPA {est["gpa"]:.2f}</small></span></div>'
+            f'<div class="att-msg">{esc(basis)}.</div>{nxt}{warn}'
+            f'<div class="att-rule">Only an estimate from the graded part so far.{fb} Final letter grades are '
+            f'decided by the course instructor at the end of the term.</div></div>')
 
 
 # ----------------------------------------------------------------------------- charts
@@ -333,6 +390,11 @@ def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_g
                         text = esc(fb) if fb and str(fb).lower() != "nan" else "No written feedback."
                         st.markdown(f'<div class="fb"><b>{esc(lb)}</b> · {score}<br>{text}</div>',
                                     unsafe_allow_html=True)
+        lg = c.get("letter_grade") or {}
+        if show and lg.get("enabled") and base:
+            est = lgmod.estimate(100.0 * earned / base, lg, class_stats(c, df_db, tables))
+            if est:
+                st.markdown(letter_card(est, 100.0 * earned / base, absence), unsafe_allow_html=True)
         if show:
             ui.metric_grid([
                 ui.metric_card("Current standing", f"{earned:.2f} / {base:.2f} pts",
@@ -354,10 +416,12 @@ def overview_tab(cfg, c, course, sid, section, rows, df_db, stats, tables, new_g
         st.altair_chart(trend_chart(trend), **ui.wide("altair_chart"))
 
     if results and c.get("show_standing"):
-        whatif_block(results, qscores, sid, course)
+        lg = c.get("letter_grade") or {}
+        whatif_block(results, qscores, sid, course,
+                     letter=(lg, class_stats(c, df_db, tables)) if lg.get("enabled") else None)
 
 
-def whatif_block(results, qscores, sid, course):
+def whatif_block(results, qscores, sid, course, letter=None):
     pending = [r for r in results if r.weight > 0 and r.pending_count > 0 and r.comp["type"] != "attendance"]
     st.markdown("#### What-if Calculator")
     if not pending:
@@ -383,6 +447,12 @@ def whatif_block(results, qscores, sid, course):
     cards.append(ui.metric_card(f"Projected standing ({res['base']:g}% base)",
                                 f"{res['projected']:.2f} / {res['base']:.2f}",
                                 f"max possible {res['max']:.2f}"))
+    if letter and res["base"]:
+        est = lgmod.estimate(100.0 * res["projected"] / res["base"], letter[0], letter[1])
+        best = lgmod.estimate(100.0 * res["max"] / res["base"], letter[0], letter[1])
+        if est:
+            cards.append(ui.metric_card("Projected letter (estimate)", f"{est['letter']} · {est['gpa']:.2f}",
+                                        f"best possible {best['letter']}" if best else ""))
     ui.metric_grid(cards)
     notes = [f"{r.comp['label']}: {stmod.rule_text(r.comp)}" for r in pending if r.comp["type"] != "single"]
     st.caption(("; ".join(notes) + ". " if notes else "") +

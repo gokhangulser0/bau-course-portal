@@ -9,6 +9,7 @@ import streamlit as st
 
 from qs_core import config as cfgmod
 from qs_core import dbio
+from qs_core import letters as lgmod
 from qs_core import excel_io as xio
 from qs_core import gitops
 from qs_core import roster as rmod
@@ -113,6 +114,8 @@ def course_setup_tab(cfg):
                       f'{len(cc["sections"])}</span><span><b>Attendance</b> '
                       f'{_att_short(cc)}</span>'
                       + ('<span><b>Lab exemption</b> on</span>' if cc.get("lab_exemption") else '')
+                      + (f'<span><b>Letter estimate</b> on ({"T-score" if cc["letter_grade"]["method"] == "tscore" else "fixed"})'
+                         f'</span>' if cc.get("letter_grade", {}).get("enabled") else '<span><b>Letter estimate</b> off</span>')
                       + '</div>', unsafe_allow_html=True)
     c = _new_course_template(cfg.get("active_term", "")) if pick == NEW else cfg["courses"][pick]
     if pick == NEW:
@@ -168,6 +171,30 @@ def _course_form(cfg, pick, c):
                              "(Experiment and Lab Final)", value=bool(c.get("lab_exemption")),
                              help="Creates <CODE>_exemptionlist.xlsx with the whole class. Type the previous lab grade "
                                   "(0-100) in the Exemption Grade column of All Sections for exempt students only.")
+        lg = lgmod.normalise(c.get("letter_grade"))
+        with st.expander("Letter grade estimate for students" + (" · ON" if lg["enabled"] else " · off"),
+                         expanded=False):
+            lg_on = st.checkbox("Show students an estimated letter grade in this course", value=lg["enabled"],
+                                key=f"lg_on_{pick}",
+                                help="Off by default. Shown only together with the standing ('Show standing to "
+                                     "students').")
+            l1, l2 = st.columns([2, 1])
+            methods = list(lgmod.METHODS)
+            lg_method = l1.selectbox("Estimate method:", methods, index=methods.index(lg["method"]),
+                                     format_func=lgmod.METHODS.get, key=f"lg_m_{pick}")
+            lg_min = l2.number_input("Minimum class size for the T-score:", min_value=2, max_value=500,
+                                     value=int(lg["min_class"]), key=f"lg_n_{pick}",
+                                     help="With fewer students the fixed ranges are used.")
+            st.caption("Lowest value for each letter (F is everything below D). Fixed: the student's weighted average "
+                       "over the graded part, 0-100. T-score: 50 + 10 x (average - class mean) / class standard "
+                       "deviation. Set them to the ranges the course instructor uses in the BAU Grading Tool; the "
+                       "defaults are only a starting point.")
+            lg_table = st.data_editor(
+                pd.DataFrame({"Letter": lgmod.LETTERS[:-1],
+                              "GPA": [f"{lgmod.GPA[k]:.2f}" for k in lgmod.LETTERS[:-1]],
+                              "Fixed: lowest average": [lg["fixed"][k] for k in lgmod.LETTERS[:-1]],
+                              "T-score: lowest T": [lg["tscore"][k] for k in lgmod.LETTERS[:-1]]}),
+                disabled=["Letter", "GPA"], hide_index=True, key=f"lg_t_{pick}", **ui.wide("data_editor"))
         st.markdown("**Evaluation criteria** — tick the criteria this course uses and set their weights "
                     "(percent of the final grade).")
         h = st.columns([1.3, 0.7, 1, 0.9, 1.9, 0.8])
@@ -215,6 +242,9 @@ def _course_form(cfg, pick, c):
         new = {"code": code, "title": title.strip(), "term": term, "weeks": int(weeks), "show_standing": show,
                "attendance_policy": {"mode": att_mode, "max_absences": int(att_max), "min_percent": float(att_pct)},
                "lab_exemption": bool(lab_ex),
+               "letter_grade": {"enabled": bool(lg_on), "method": lg_method, "min_class": int(lg_min),
+                                "fixed": dict(zip(lg_table["Letter"], lg_table["Fixed: lowest average"])),
+                                "tscore": dict(zip(lg_table["Letter"], lg_table["T-score: lowest T"]))},
                "sections": [s.strip() for s in sections.split(",") if s.strip()],
                "workbooks": {} if pick == NEW else dict(c["workbooks"]),
                "components": [cfgmod.build_criterion(n, code, w, cnt, rl, bn, existing=ex)

@@ -265,6 +265,8 @@ def normalise_course(c: dict, code: str) -> dict:
     c.setdefault("show_standing", True)
     c["attendance_policy"] = normalise_attendance_policy(c.get("attendance_policy"), c["weeks"])
     c["lab_exemption"] = bool(c.get("lab_exemption"))
+    from . import letters
+    c["letter_grade"] = letters.normalise(c.get("letter_grade"))       # student letter estimate, off by default
     # Roster column that groups students into section sheets: "Section" or "Lab Section"
     if c.get("roster_section_column") not in ("Section", "Lab Section"):
         c["roster_section_column"] = "Section"
@@ -413,6 +415,10 @@ def validate_course(c: dict) -> list[str]:
     if c.get("show_standing") and abs(total - 100.0) > 1e-6:
         msgs.append(f"Component weights add up to {total:g}%, not 100%. Students will see their standing "
                     f"out of the weights of the components that have started.")
+    lg = c.get("letter_grade") or {}
+    if lg.get("enabled"):
+        from . import letters
+        msgs += letters.validate(letters.normalise(lg))
     pol = c.get("attendance_policy") or {}
     if pol.get("mode") == "max_absences" and int(pol.get("max_absences", 0)) >= int(c.get("weeks") or 14):
         msgs.append(f"Allowed absences ({pol.get('max_absences')}) must be fewer than the teaching weeks "

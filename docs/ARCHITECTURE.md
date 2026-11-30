@@ -366,3 +366,19 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   its workbooks (backed up first; an empty term folder is removed). Terms → "Remove a term entered by mistake" with
   "Also remove the courses that use this term" does the same for every course of that term. Both mark
   courses_config.json and grades_database.xlsx for publishing.
+
+## 23. Letter grade estimate for students (30 Nov 2026)
+
+* `qs_core/letters.py`: BAU letter scale A, A-, B+, B, B-, C+, C, C-, D+, D, F with quality points 4.00 ... 0.00.
+* Per course (`letter_grade` in courses_config.json), **off for every course by default**. Courses & Criteria →
+  "Letter grade estimate for students": on/off, method, lowest value of each letter, minimum class size.
+  * Fixed score ranges (criterion-referenced): the weighted average over the graded part (0-100) against the limits.
+  * Class curve (T-score): T = 50 + 10 x (average - class mean) / class standard deviation (sample SD over every
+    student of the course with a weighted average); with fewer students than the minimum class size the fixed
+    ranges are used and the student is told so.
+  The default limits are only a starting point; set them to the ranges the instructor uses in the BAU Grading Tool
+  (gradingtool.bau.edu.tr offers norm-referenced, criterion-referenced and T-score distributions with editable ranges).
+  Saving is refused when the limits do not decrease from A to D.
+* Student View (only when the estimate is on AND "Show standing to students" is on): a "Letter grade estimate" card
+  (letter, GPA, basis, points to the next letter, a warning when the student is over the attendance limit) and a
+  "Projected letter (estimate)" card in the What-If calculator with the best possible letter.
