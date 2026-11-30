@@ -1,8 +1,7 @@
 {
   "active_term": "2026-2027fall",
   "terms": [
-    "2026-2027fall",
-    "2026-2027spring"
+    "2026-2027fall"
   ],
   "courses": {
     "MCH2008": {
@@ -116,68 +115,6 @@
         "min_percent": 70.0
       },
       "lab_exemption": false
-    },
-    "MCH3006": {
-      "code": "MCH3006",
-      "title": "Mechanical Components and Systems",
-      "term": "2026-2027spring",
-      "weeks": 14,
-      "show_standing": true,
-      "attendance_policy": {
-        "mode": "none",
-        "max_absences": 4,
-        "min_percent": 70.0
-      },
-      "lab_exemption": false,
-      "sections": [
-        "901",
-        "902"
-      ],
-      "workbooks": {
-        "attendance": "26-27spring_workbooks/MCH3006_attendance.xlsx",
-        "grades": "26-27spring_workbooks/MCH3006_grades.xlsx"
-      },
-      "components": [
-        {
-          "label": "Quiz",
-          "type": "quiz",
-          "weight": 20.0,
-          "count": 9,
-          "rule": "best_n",
-          "best_n": 7,
-          "key": "quiz"
-        },
-        {
-          "label": "Homework",
-          "type": "items",
-          "weight": 20.0,
-          "count": 5,
-          "rule": "all",
-          "column_prefix": "HW #",
-          "key": "homework",
-          "workbook": "26-27spring_workbooks/MCH3006_homework.xlsx",
-          "feedback": false
-        },
-        {
-          "label": "Midterm",
-          "type": "single",
-          "weight": 20.0,
-          "column": "Midterm",
-          "key": "midterm",
-          "workbook": "26-27spring_workbooks/MCH3006_midterm.xlsx",
-          "feedback": false
-        },
-        {
-          "label": "Final",
-          "type": "single",
-          "weight": 40.0,
-          "column": "Final",
-          "key": "final",
-          "workbook": "26-27spring_workbooks/MCH3006_final.xlsx",
-          "feedback": false
-        }
-      ],
-      "roster_section_column": "Lab Section"
     }
   },
   "settings": {
