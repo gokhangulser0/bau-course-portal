@@ -17,7 +17,7 @@
       },
       "lab_exemption": false,
       "letter_grade": {
-        "enabled": true,
+        "enabled": false,
         "method": "tscore",
         "fixed": {
           "A": 90.0,
