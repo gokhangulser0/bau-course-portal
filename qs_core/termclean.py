@@ -56,6 +56,27 @@ def find(term: str) -> dict:
     return out
 
 
+def delete_course_files(files: list[str]) -> list[str]:
+    """Delete course workbooks (backed up first) and their term folder when it is left empty."""
+    from . import backup as bk
+    from .common import ensure_writable
+    gone = []
+    existing = [f for f in files if os.path.exists(path(f))]
+    if existing:
+        ensure_writable(*existing)
+    for f in existing:
+        bk.backup_file(path(f))
+        os.remove(path(f))
+        gone.append(f)
+    for d in {os.path.dirname(f) for f in files if os.path.dirname(f)}:
+        try:
+            if os.path.isdir(path(d)) and not os.listdir(path(d)):
+                os.rmdir(path(d))
+        except OSError:
+            pass
+    return gone
+
+
 def remove(term: str, delete_files: bool = True, remove_courses: bool = False, fallback_term: str = "") -> list[str]:
     """Remove the term from the configuration (and its files). Returns an English log."""
     found = find(term)
@@ -67,15 +88,26 @@ def remove(term: str, delete_files: bool = True, remove_courses: bool = False, f
     if found["active"]:
         cfg["active_term"] = fallback_term or (cfg["terms"][0] if cfg["terms"] else "")
         log.append(f"Active term set to {cfg['active_term'] or '(none)'}.")
+    removed = {}
     if remove_courses:
         for c in found["courses"]:
+            removed[c] = cfgmod.course_files(cfg["courses"][c])
             del cfg["courses"][c]
-            log.append(f"Removed course {c} (term {term}) from the configuration; its workbooks were kept.")
+            log.append(f"Removed course {c} (term {term}) from the configuration.")
     elif found["courses"]:
         log.append(f"Kept {len(found['courses'])} course(s) that use this term: {', '.join(found['courses'])}. "
                    f"Change their term in Courses & Criteria.")
     cfgmod.save(cfg)
-    if delete_files:
+    if removed:
+        from . import dbio
+        n = dbio.drop_roster_courses(removed, term=term)
+        if n:
+            log.append(f"Removed {n} roster row(s) of {', '.join(removed)} from grades_database.xlsx, so the portal "
+                       f"no longer lists the course.")
+    if delete_files and removed:
+        gone = delete_course_files([f for files in removed.values() for f in files])
+        if gone:
+            log.append(f"Deleted {len(gone)} workbook(s) of the removed course(s).")
         n = 0
         for rel in found["files"]:
             try:

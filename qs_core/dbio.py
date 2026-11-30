@@ -88,6 +88,18 @@ def write(p=None, records: pd.DataFrame | None = None, roster: pd.DataFrame | No
     return p
 
 
+def drop_roster_courses(codes, p=None, term: str | None = None) -> int:
+    """Remove the Roster sheet rows of removed courses (the portal lists a student's courses from this sheet).
+    Returns the number of rows removed; nothing is written when there is nothing to remove."""
+    codes = {str(c).strip() for c in codes}
+    ros = read_roster(p)
+    keep = ros[~ros["course_code"].isin(codes)]
+    n = len(ros) - len(keep)
+    if n:
+        write(p, roster=keep.reset_index(drop=True), term=term)
+    return n
+
+
 def replace_course_roster(roster_all: pd.DataFrame, code: str, rows: list[dict]) -> pd.DataFrame:
     keep = roster_all[roster_all["course_code"] != code]
     new = pd.DataFrame(rows, columns=ROSTER_COLUMNS)

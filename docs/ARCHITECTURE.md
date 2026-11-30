@@ -357,3 +357,12 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   theory part is taken separately).
 * Total grades: Exp 1..n show EXEMPT, Exp_avg and Lab Final hold the exemption grade, Attendance shows '-', Status
   EXEMPT in green (NA stays red).
+
+## 22. Removing a course or a term cleans the portal (30 Nov 2026)
+
+* The Student View only lists courses that exist in courses_config.json. Before, a removed course stayed in the
+  "Select Enrolled Course" list because its class list was still in the Roster sheet of grades_database.xlsx.
+* Courses & Criteria → "Remove this course" also removes the course's rows from the Roster sheet and can delete
+  its workbooks (backed up first; an empty term folder is removed). Terms → "Remove a term entered by mistake" with
+  "Also remove the courses that use this term" does the same for every course of that term. Both mark
+  courses_config.json and grades_database.xlsx for publishing.

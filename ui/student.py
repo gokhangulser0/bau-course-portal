@@ -139,7 +139,8 @@ def find_enrolments(cfg, df_all, sid):
                 cur = found.setdefault(code, ["", ""])
                 cur[0] = cur[0] or clean_section(row.get("Section"))
                 cur[1] = cur[1] or str(row.get("Full Name") or "")
-    return [(c, s, n) for c, (s, n) in sorted(found.items())]
+    # only courses that exist in the configuration (a removed course may still have rows in the database)
+    return [(c, s, n) for c, (s, n) in sorted(found.items()) if c in cfg["courses"]]
 
 
 def record_items(course_code, c, sid, rows, status_rows, tables, updates):

@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from qs_core import config as cfgmod
+from qs_core import dbio
 from qs_core import excel_io as xio
 from qs_core import gitops
 from qs_core import roster as rmod
@@ -77,10 +78,15 @@ def term_block(cfg):
                              height=min(240, 38 + 35 * len(found["files"])))
             others = [t for t in cfg["terms"] if termclean.normalise_term(t) != termclean.normalise_term(pick)]
             fb = st.selectbox("New active term (if needed)", others or [""], key="tc_fb")
-            rm_courses = st.checkbox("Also remove the courses that use this term", value=False, key="tc_rmc")
+            rm_courses = st.checkbox("Also remove the courses that use this term (their workbooks are deleted, after a "
+                                     "backup, and the portal stops listing them)", value=False, key="tc_rmc")
             ok = st.checkbox(f"I want to remove '{pick}' and delete the files listed above", key="tc_ok")
             if st.button("Remove term", disabled=not ok, key="tc_go"):
-                log = termclean.remove(pick, delete_files=True, remove_courses=rm_courses, fallback_term=fb)
+                try:
+                    log = termclean.remove(pick, delete_files=True, remove_courses=rm_courses, fallback_term=fb)
+                except Exception as e:  # noqa: BLE001
+                    log = [str(e)]
+                ui.mark_pending(CONFIG_FILE, DB_FILE)
                 ui.refresh()
                 ui.flash("success", " ".join(log))
                 st.rerun()
@@ -353,15 +359,25 @@ def _workbooks_panel(cfg, pick, c):
             ui.flash("success", f"Rebuilt {len(made)} template(s).")
             st.rerun()
 
-    with st.expander("Remove this course from the configuration"):
-        st.write("Only the configuration entry is removed. Workbooks and portal records stay on disk "
-                 "(archive them first if the term is over).")
+    with st.expander("Remove this course"):
+        st.write("Removes the course from the configuration and its class list from the portal, so students no "
+                 "longer see it. Grade records already in the database stay (archive the term first if it is over).")
+        files = [f for f in cfgmod.course_files(c) if os.path.exists(path(f))]
+        del_files = st.checkbox(f"Also delete its {len(files)} workbook(s) (a backup is kept)", value=False,
+                                key=f"delf_{pick}", disabled=not files)
         ok = st.checkbox(f"I want to remove {pick}", key=f"del_{pick}")
         if st.button("Remove course", disabled=not ok):
-            del cfg["courses"][pick]
-            cfgmod.save(cfg)
-            ui.refresh()
-            ui.flash("success", f"Removed {pick} from the configuration.")
+            try:
+                del cfg["courses"][pick]
+                cfgmod.save(cfg)
+                n = dbio.drop_roster_courses([pick], term=c.get("term"))
+                gone = termclean.delete_course_files(files) if del_files else []
+                ui.mark_pending(CONFIG_FILE, DB_FILE)
+                ui.refresh()
+                ui.flash("success", f"Removed {pick}" + (f", {n} roster row(s)" if n else "")
+                         + (f" and {len(gone)} workbook(s)" if gone else "") + ". Publish to update the portal.")
+            except Exception as e:  # noqa: BLE001
+                ui.flash("error", str(e))
             st.rerun()
 
 
