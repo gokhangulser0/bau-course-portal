@@ -16,6 +16,35 @@
         "min_percent": 70.0
       },
       "lab_exemption": false,
+      "letter_grade": {
+        "enabled": true,
+        "method": "tscore",
+        "fixed": {
+          "A": 90.0,
+          "A-": 85.0,
+          "B+": 80.0,
+          "B": 75.0,
+          "B-": 70.0,
+          "C+": 65.0,
+          "C": 60.0,
+          "C-": 55.0,
+          "D+": 50.0,
+          "D": 45.0
+        },
+        "tscore": {
+          "A": 70.0,
+          "A-": 66.0,
+          "B+": 62.0,
+          "B": 58.0,
+          "B-": 54.0,
+          "C+": 50.0,
+          "C": 46.0,
+          "C-": 42.0,
+          "D+": 38.0,
+          "D": 34.0
+        },
+        "min_class": 10
+      },
       "sections": [
         "901",
         "902"
@@ -114,7 +143,36 @@
         "max_absences": 4,
         "min_percent": 70.0
       },
-      "lab_exemption": false
+      "lab_exemption": false,
+      "letter_grade": {
+        "enabled": false,
+        "method": "fixed",
+        "fixed": {
+          "A": 90.0,
+          "A-": 85.0,
+          "B+": 80.0,
+          "B": 75.0,
+          "B-": 70.0,
+          "C+": 65.0,
+          "C": 60.0,
+          "C-": 55.0,
+          "D+": 50.0,
+          "D": 45.0
+        },
+        "tscore": {
+          "A": 70.0,
+          "A-": 66.0,
+          "B+": 62.0,
+          "B": 58.0,
+          "B-": 54.0,
+          "C+": 50.0,
+          "C": 46.0,
+          "C-": 42.0,
+          "D+": 38.0,
+          "D": 34.0
+        },
+        "min_class": 10
+      }
     }
   },
   "settings": {
