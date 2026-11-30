@@ -83,7 +83,7 @@ def invalid_entries(course: dict) -> list[dict]:
             continue
         n = to_number(v)
         if n is None or not 0 <= n <= 100:
-            out.append({"Student ID": sid, "Full Name": name, "Value": v})
+            out.append({"Student ID": sid, "Full Name": name, "Value": str(v)})
     return out
 
 

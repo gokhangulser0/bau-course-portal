@@ -71,6 +71,12 @@ def total_grades_panel(cfg):
         show = ["Student ID", "Full Name", "Section"] + r["columns"]       # same columns, same order as the file
         avg_cols = [h for h in r["columns"] if h.endswith("_avg") or h == tg.WEIGHTED]
         table = prev.reindex(columns=show)
+        for col in table.columns:                       # numbers and text (EXEMPT) in one column -> text
+            vals = table[col].dropna()
+            if vals.map(lambda v: isinstance(v, str)).any() and not vals.map(lambda v: isinstance(v, str)).all():
+                table[col] = table[col].map(lambda v: "" if v is None or v != v
+                                            else (f"{v:.2f}".rstrip("0").rstrip(".") if isinstance(v, float)
+                                                  else str(v)))
         styled = table.style.format(precision=2, na_rep="").set_properties(
             subset=avg_cols, **{"font-weight": "bold"})
         if tg.STATUS in table.columns:

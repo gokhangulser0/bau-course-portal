@@ -702,7 +702,7 @@ def show_pre_push(files, message, key="pp", auto_zero=None):
         "File": i["file"], "Change": i["status"], "Course(s)": ", ".join(i["courses"]) or "—",
         "Week(s)": ", ".join(i["weeks"]) or "—", "Section(s)": ", ".join(i["sections"]) or "—",
         "Records / items": ", ".join(i["items"][:6]) + (" …" if len(i["items"]) > 6 else "") or "—",
-        "Changed records": i["records"] or "—"} for i in summary]), **ui.wide("dataframe"), hide_index=True)
+        "Changed records": str(i["records"]) if i["records"] else "—"} for i in summary]), **ui.wide("dataframe"), hide_index=True)
     with st.expander("Details per file"):
         for item in summary:
             st.markdown(f"**{item['file']}** · {item['status']}")
