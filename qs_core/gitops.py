@@ -15,7 +15,7 @@ import re
 import subprocess
 
 from . import config as cfgmod
-from .common import (ANNOUNCEMENTS_FILE, BASE_DIR, CONFIG_FILE, DB_FILE, META_FILE, STATUS_FILE, UPDATES_FILE,
+from .common import (ANNOUNCEMENTS_FILE, BASE_DIR, CONFIG_FILE, DB_FILE, META_FILE, PINS_FILE, STATUS_FILE, UPDATES_FILE,
                      clean_id, path)
 
 CODE_PATHS = ["app.py", "portal_logic.py", "qs_core", "ui", "tools", "docs", "requirements.txt", ".gitignore",
@@ -50,7 +50,7 @@ def excel_locked(rel: str) -> bool:
 def publishable_files(cfg: dict | None = None) -> list[str]:
     """Data files the student portal reads."""
     cfg = cfg or cfgmod.load()
-    files = [DB_FILE, META_FILE, STATUS_FILE, ANNOUNCEMENTS_FILE, CONFIG_FILE, UPDATES_FILE]
+    files = [DB_FILE, META_FILE, STATUS_FILE, ANNOUNCEMENTS_FILE, CONFIG_FILE, UPDATES_FILE, PINS_FILE]
     for c in cfg["courses"].values():
         for f in cfgmod.published_course_files(c):
             if f not in files:

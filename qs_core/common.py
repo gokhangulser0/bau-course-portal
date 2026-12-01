@@ -11,9 +11,19 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 LOCAL_TZ = "Europe/Istanbul"
 
+_MOVED: dict[str, str] = {}   # new <-> old location of every data file that tidy_workspace.py moves
+
+
 def path(*parts: str) -> str:
-    """Absolute path inside the workspace."""
-    return os.path.join(BASE_DIR, *parts)
+    """Absolute path inside the workspace. For a moved data file the location that exists right now is
+    returned, so a long-running app (Streamlit Cloud keeps the process alive across git pulls) still finds the
+    file after it moved between the old root and portal_data/ or local/."""
+    full = os.path.join(BASE_DIR, *parts)
+    if len(parts) == 1 and parts[0] in _MOVED and not os.path.exists(full):
+        other = os.path.join(BASE_DIR, _MOVED[parts[0]])
+        if os.path.exists(other):
+            return other
+    return full
 
 
 # ----------------------------------------------------------------------------- folder layout
@@ -29,15 +39,17 @@ LOCAL_DIR = "local"
 def _loc(new: str, old: str) -> str:
     """The new location, unless only the old (pre-tidy) one exists yet: the app keeps working before and after
     tidy_workspace.py moved the files, and on a portal that still has the old layout."""
-    if os.path.exists(path(new)) or not os.path.exists(path(old)):
-        return new
-    return old
+    chosen = new if os.path.exists(path(new)) or not os.path.exists(path(old)) else old
+    _MOVED[new], _MOVED[old] = old, new
+    return chosen
 
 
 # Global data files (relative to BASE_DIR, forward slashes so the same names work as git paths)
 CONFIG_FILE = _loc(f"{DATA_DIR}/courses_config.json", "courses_config.json")
 DB_FILE = _loc(f"{DATA_DIR}/grades_database.xlsx", "grades_database.xlsx")
 STATUS_FILE = _loc(f"{DATA_DIR}/class_status.csv", "class_status.csv")
+PINS_FILE = f"{DATA_DIR}/student_pins.json"          # salted PIN hashes for the portal login (no names, no PINs)
+PIN_EXPORT_DIR = f"{LOCAL_DIR}/pins"                # lists of newly created PINs to hand out (this computer only)
 META_FILE = _loc(f"{DATA_DIR}/portal_meta.json", "portal_meta.json")
 ANNOUNCEMENTS_FILE = _loc(f"{DATA_DIR}/announcements.json", "announcements.json")
 UPDATES_FILE = _loc(f"{DATA_DIR}/portal_updates.json", "portal_updates.json")

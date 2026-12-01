@@ -167,6 +167,7 @@ DEFAULT_CONFIG = {
         "min_class_for_chart": 5,
         "announcement_feed_size": 5,
         "backup_keep_per_file": 40,
+        "pin_required": False,          # student portal asks for Student ID + PIN (Rosters -> Student PINs)
     },
 }
 

@@ -382,3 +382,21 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
 * Student View (only when the estimate is on AND "Show standing to students" is on): a "Letter grade estimate" card
   (letter, GPA, basis, points to the next letter, a warning when the student is over the attendance limit) and a
   "Projected letter (estimate)" card in the What-If calculator with the best possible letter.
+
+## 24. Student PIN login (1 Dec 2026, off until turned on)
+
+* Rosters → **Student PINs**. One 6-digit PIN per student over all courses (keyed by Student ID: a student in
+  MCH2008 and MCH2015 gets one PIN) that stays valid in later terms. "Generate PINs for N student(s)" only creates
+  PINs for students without one; "Reset PIN" replaces the PIN of the chosen students (the old one stops working).
+* `portal_data/student_pins.json` (published) holds per student a random salt and PBKDF2-SHA256 (120 000 rounds)
+  of PIN_PEPPER + PIN; no names and no PINs. PIN_PEPPER is a secret key: "Create the PIN key" writes it to
+  `.streamlit/secrets.toml` here; the same `PIN_PEPPER = "..."` line must be added to the Streamlit Cloud secrets.
+  A fingerprint of the key (`pepper_check`) detects a portal whose key does not match.
+* The new PINs are saved only in `local/pins/student_pins_<time>.xlsx` (Student ID, Full Name, Courses, PIN) to
+  hand out; the lists can be downloaded on the same page.
+* "Require a PIN on the student portal" (`settings.pin_required`, off by default). When on, the Student View asks
+  for Student ID + PIN, keeps the student signed in for 2 hours (Sign out button), locks a Student ID for 15 minutes
+  after 5 wrong PINs, and gives the same message for an unknown ID and a wrong PIN.
+* Cross-section attendance (checked again): a student of 901 who attends the 902 session is written to 901 as
+  present with the 902 score, whichever section is graded first; a later 901 run never overwrites that with an
+  absence or an automatic 0.

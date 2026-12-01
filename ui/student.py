@@ -1,6 +1,8 @@
 """Student portal: announcement feed, New badges, overview/standing, What-If, weekly log, class comparison."""
 from __future__ import annotations
 
+import time
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -12,8 +14,9 @@ from qs_core import badges
 from qs_core import config as cfgmod
 from qs_core import exemptions as exmod
 from qs_core import letters as lgmod
+from qs_core import pins as pinmod
 from qs_core import standing as stmod
-from qs_core.common import CONFIG_FILE, DB_FILE, clean_id, clean_section
+from qs_core.common import CONFIG_FILE, DB_FILE, PINS_FILE, clean_id, clean_section
 
 from . import common as ui
 
@@ -460,6 +463,69 @@ def whatif_block(results, qscores, sid, course, letter=None):
                "This is an estimate, not an official grade.")
 
 
+# ----------------------------------------------------------------------------- PIN login
+LOCK_AFTER = 5            # wrong PINs for one Student ID ...
+LOCK_MINUTES = 15         # ... lock that ID for this long
+SESSION_HOURS = 2         # a signed-in browser session expires after this long
+
+
+@st.cache_resource
+def _failures() -> dict:
+    """{student_id: [time of each wrong PIN]} shared by every visitor of this portal process."""
+    return {}
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _pin_data(m):
+    return pinmod.load()
+
+
+def _locked(sid: str) -> bool:
+    now = time.time()
+    recent = [t for t in _failures().get(sid, []) if t > now - LOCK_MINUTES * 60]
+    _failures()[sid] = recent
+    return len(recent) >= LOCK_AFTER
+
+
+def pin_login() -> str:
+    """Student ID + PIN form; returns the signed-in Student ID ("" until the student has signed in)."""
+    auth = st.session_state.get("auth")
+    if auth and time.time() - auth["at"] < SESSION_HOURS * 3600:
+        c1, c2 = st.columns([4, 1])
+        c1.caption(f"Signed in as {auth['sid']}.")
+        if c2.button("Sign out", key="pin_signout"):
+            st.session_state.pop("auth", None)
+            st.rerun()
+        return auth["sid"]
+    st.session_state.pop("auth", None)
+    with st.form("pin_login", clear_on_submit=False):
+        raw = st.text_input("Student ID:", placeholder="e.g. 1111111")
+        pin = st.text_input("PIN:", type="password", max_chars=pinmod.PIN_LENGTH,
+                            help="The 6-digit PIN you received from your course assistant.")
+        go = st.form_submit_button("Sign in", type="primary")
+    if not go:
+        return ""
+    sid = clean_id(raw)
+    if not sid or not str(pin).strip():
+        st.error("Enter your Student ID and your 6-digit PIN.")
+        return ""
+    if _locked(sid):
+        st.error(f"Too many wrong PINs for this Student ID. Try again in {LOCK_MINUTES} minutes.")
+        return ""
+    pepper = ui.get_secret("PIN_PEPPER") or ""
+    data = _pin_data(ui.mtime(PINS_FILE))
+    if not pepper or not data["students"] or data["pepper_check"] != pinmod.pepper_check(pepper):
+        st.error("Signing in is not available right now. Please let your course assistant know.")
+        return ""
+    if pinmod.verify(sid, pin, pepper, data):
+        _failures().pop(sid, None)
+        st.session_state["auth"] = {"sid": sid, "at": time.time()}
+        st.rerun()
+    _failures().setdefault(sid, []).append(time.time())
+    st.error("Student ID or PIN is incorrect. If you have not received a PIN yet, ask your course assistant.")
+    return ""
+
+
 # ----------------------------------------------------------------------------- main view
 def render():
     cfg = ui.config()
@@ -468,12 +534,16 @@ def render():
     all_ann = ui.announcements()
     limit = int(settings.get("announcement_feed_size", 5))
 
-    ui.page_header("Student Academic Portal", "Enter your Student ID to see your attendance, quiz results, "
-                   "every evaluation criterion of your courses and your weighted standing.")
+    ui.page_header("Student Academic Portal",
+                   ("Sign in with your Student ID and PIN" if settings.get("pin_required") else
+                    "Enter your Student ID") + " to see your attendance, quiz results, every evaluation criterion "
+                   "of your courses and your weighted standing.")
     ui.last_updated_caption()
 
-    raw = st.text_input("Student ID:", placeholder="e.g. 1111111")
-    sid = clean_id(raw)
+    if settings.get("pin_required"):
+        sid = pin_login()
+    else:
+        sid = clean_id(st.text_input("Student ID:", placeholder="e.g. 1111111"))
     if not sid:
         show_feed(annmod.relevant(all_ann, None, limit))
         return

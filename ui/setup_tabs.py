@@ -488,6 +488,108 @@ def roster_tab(cfg):
     if st.toggle("Manual roster sync (other roster files)", value=bool(st.session_state.get("roster_log")),
                  key="ro_manual", help="For roster files that are not the university grade-report export."):
         _roster_sync(cfg)
+    st.divider()
+    student_pins_section(cfg)
+
+
+def _secrets_file() -> str:
+    return path(".streamlit", "secrets.toml")
+
+
+def _create_pepper() -> str:
+    """A new PIN key, appended to .streamlit/secrets.toml on this computer (and used by this process at once)."""
+    import secrets as _secrets
+    key = _secrets.token_hex(32)
+    os.makedirs(os.path.dirname(_secrets_file()), exist_ok=True)
+    with open(_secrets_file(), "a", encoding="utf-8") as fh:
+        fh.write(f'\n# Student PIN key: the same line must be in the Streamlit Cloud secrets\nPIN_PEPPER = "{key}"\n')
+    os.environ["PIN_PEPPER"] = key
+    return key
+
+
+def student_pins_section(cfg):
+    """One PIN per student over all courses, for the portal login (off until 'Require a PIN' is ticked)."""
+    from qs_core import pins as pinmod
+    from qs_core.common import PIN_EXPORT_DIR, PINS_FILE
+    st.markdown("#### Student PINs (portal login)")
+    st.caption("Each student gets one 6-digit PIN, whatever the number of courses they take with you, and keeps it in "
+               "later terms. 'Generate' only creates PINs for students who do not have one yet; 'Reset' replaces a "
+               "PIN. The portal stores only salted hashes (portal_data/student_pins.json); the PINs themselves are "
+               "only in the lists saved in local/pins on this computer.")
+    pepper = ui.get_secret("PIN_PEPPER") or ""
+    data = pinmod.load()
+    if not pepper:
+        st.warning("No PIN key yet. The key (PIN_PEPPER) protects the PINs; it is kept in .streamlit/secrets.toml on "
+                   "this computer and must also be added to the Streamlit Cloud secrets.")
+        if st.button("Create the PIN key", key="pin_key"):
+            _create_pepper()
+            ui.flash("success", "PIN key created and saved in .streamlit/secrets.toml.")
+            st.rerun()
+        return
+    if data["students"] and data["pepper_check"] and data["pepper_check"] != pinmod.pepper_check(pepper):
+        st.error("The PIN key in .streamlit/secrets.toml is not the one the existing PINs were made with. Restore the "
+                 "original PIN_PEPPER line; nothing can be generated until then.")
+        return
+    with st.expander("PIN key for Streamlit Cloud"):
+        st.write("Streamlit Cloud -> your app -> Settings -> Secrets: add this line once (keep the other lines), "
+                 "save, and the app restarts. Never share it.")
+        st.code(f'PIN_PEPPER = "{pepper}"', language="toml")
+    people = pinmod.all_students(cfg)
+    miss = [s for s in people if s not in data["students"]]
+    ui.metric_grid([ui.metric_card("Students", str(len(people)), "over every course, each once"),
+                    ui.metric_card("With a PIN", str(len(people) - len(miss)), ""),
+                    ui.metric_card("Without a PIN", str(len(miss)), "new students get one with Generate")])
+
+    def _done(res, what):
+        ui.mark_pending(PINS_FILE)
+        st.session_state["pin_last"] = res
+        ui.flash("success", f"{what}: {len(res['pins'])} PIN(s), saved in {res['file']}. Publish to update the portal.")
+        st.rerun()
+
+    g1, g2 = st.columns([1, 2])
+    action = None
+    if g1.button(f"Generate PINs for {len(miss)} student(s)", type="primary", disabled=not miss, key="pin_gen"):
+        action = ("Generated", None)
+    with g2:
+        who = st.multiselect("Reset the PIN of:", [s for s in people if s in data["students"]], key="pin_reset_ids",
+                             format_func=lambda s: f"{s} · {people[s]['Full Name']}")
+        if st.button("Reset PIN", disabled=not who, key="pin_reset"):
+            action = ("Reset", who)
+    if action:
+        try:
+            res = pinmod.generate(cfg, pepper, sids=action[1], reset=action[1] is not None)
+        except Exception as e:  # noqa: BLE001
+            res = None
+            st.error(str(e))
+        if res:
+            _done(res, action[0])
+    last = st.session_state.get("pin_last")
+    if last and last.get("file") and os.path.exists(path(last["file"])):
+        st.dataframe(pd.DataFrame([{"Student ID": s, "Full Name": people.get(s, {}).get("Full Name", ""),
+                                    "Courses": people.get(s, {}).get("Courses", ""), "PIN": p}
+                                   for s, p in last["pins"].items()]), hide_index=True, **ui.wide("dataframe"))
+    folder = path(PIN_EXPORT_DIR)
+    files = sorted((f for f in os.listdir(folder) if f.endswith(".xlsx")), reverse=True) if os.path.isdir(folder) else []
+    if files:
+        pick = st.selectbox("PIN lists on this computer:", files, key="pin_file")
+        with open(os.path.join(folder, pick), "rb") as fh:
+            st.download_button(f"Download {pick}", fh.read(), file_name=pick, key="pin_dl",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    st.markdown("##### Portal login")
+    req = bool(cfg["settings"].get("pin_required"))
+    on = st.toggle("Require a PIN on the student portal", value=req, key="pin_required",
+                   help="Off: students open their page with the Student ID only (as now).")
+    if on and miss:
+        st.warning(f"{len(miss)} student(s) have no PIN yet and could not sign in.")
+    if on != req:
+        cfg["settings"]["pin_required"] = bool(on)
+        cfgmod.save(cfg)
+        ui.mark_pending(CONFIG_FILE)
+        ui.refresh()
+        ui.flash("success", f"PIN login {'required' if on else 'turned off'}. Publish to update the portal"
+                 + (" (the PIN_PEPPER line must already be in the Streamlit Cloud secrets)." if on else "."))
+        st.rerun()
 
 
 def _roster_sync(cfg):
