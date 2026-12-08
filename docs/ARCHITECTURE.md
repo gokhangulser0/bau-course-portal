@@ -413,3 +413,18 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
   workbook and the database (through the normal revision path, with backups and a log entry).
 * "Look for held papers in earlier grading runs" fills the list from applied review queues of earlier runs, only for
   students whose record still shows the missing-signature 0.
+
+## 26. Lab sections vs lecture sections in roster imports (8 Dec 2026)
+
+* Sections 900 and above (901, 902, ...) are lab / problem-session sections; 1, 2, 3, ... are lecture sections.
+  The university report has both ("Section" = lecture, "Lab Section" = lab). Section sheets follow the lab sections.
+* "Lab Section" is now the default grouping (Semester import and Rosters). A course whose sections are all 900+ is
+  stored with `roster_section_column = "Lab Section"` (older configurations said "Section" for the same data).
+* Semester import shows, per existing course, a table of the changes it will make (new students, dropped, section
+  changes from -> to, name corrections) and the same table again after the import ("Changes made").
+* Semester import refuses to move 30 % or more of a course's students (at least 5) to other section sheets unless
+  "Yes, move the students ..." is ticked, and explains the 900+ rule.
+* 8 Dec 2026, 20:26: an import grouped by the lecture "Section" moved MCH2008 and MCH2015 into sheets 1/2/3 and
+  changed the section of 1 077 database records. Restored from the stamped backups taken just before it
+  (configuration, database and the nine course workbooks); the database after the wrong import is kept as
+  local/backups/2026-2027fall_GLOBAL_20261208_203500_grades_database_after_wrong_import.xlsx.

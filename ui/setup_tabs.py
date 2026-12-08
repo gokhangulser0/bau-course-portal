@@ -421,12 +421,18 @@ def semester_import_section(cfg):
     log = st.session_state.get("semi_log")
     if log:
         st.success("Import finished. Every changed file was backed up first.")
+        done = st.session_state.get("semi_changes") or {}
+        if done:
+            st.markdown("**Changes made**")
+            for code_, rows_ in done.items():
+                show_changes(code_, rows_)
         for line in log:
             st.write("• " + line)
         with st.container(border=True):
             show_pre_push(gitops.publishable_files(ui.config()), "Semester roster import", key="semi")
         if st.button("Dismiss", key="semi_dismiss"):
             st.session_state.pop("semi_log", None)
+            st.session_state.pop("semi_changes", None)
             st.rerun()
 
     found = semi.find_report_files()
@@ -460,18 +466,41 @@ def semester_import_section(cfg):
                             disabled=[c for c in prev.columns if c != "Import"],
                             column_config={"Import": st.column_config.CheckboxColumn(help="Create or update this course")})
     chosen = [r["Course"] for _, r in edited.iterrows() if r["Import"]]
+    risky = []
     for code in chosen:
         c = cfgmod.course(cfg, code)
-        if c and c.get("roster_section_column", "Section") != group_col and rmod.existing_students(c):
-            st.warning(f"{code} is grouped by '{c.get('roster_section_column', 'Section')}'. Importing it grouped by "
-                       f"'{group_col}' moves students into different section sheets (their records move with them).")
+        if not c or not rmod.existing_students(c):
+            continue
+        d = rmod.diff_roster(c, res.courses[code].students)
+        moved = len(d.section_changes)
+        if moved and moved >= max(5, 0.3 * len(res.courses[code].students)):
+            risky.append(code)
+            st.error(f"{code}: {moved} of {len(res.courses[code].students)} students would move to another section "
+                     f"sheet (sheets now: {', '.join(c['sections'])}; from '{group_col}': "
+                     f"{', '.join(res.courses[code].sections)}). Sections 900 and above are lab / problem-session "
+                     f"sections, 1, 2, ... lecture sections: check 'Section sheets from'.")
     remove = st.checkbox("Remove students who are no longer on the report", value=False, key="semi_remove",
                          help="Off by default: dropped students keep their rows and records.")
-    if st.button(f"Generate / update workbooks for {len(chosen)} course(s)", type="primary", disabled=not chosen):
+    diffs = {}
+    for code in chosen:
+        c = cfgmod.course(cfg, code)
+        if c and rmod.existing_students(c):
+            diffs[code] = change_rows(rmod.diff_roster(c, res.courses[code].students), remove)
+    if diffs:
+        st.markdown("**What will change** (existing courses)")
+        for code, rows in diffs.items():
+            show_changes(code, rows, expanded=len(rows) <= 40)
+    ok_move = True
+    if risky:
+        ok_move = st.checkbox(f"Yes, move the students of {', '.join(risky)} to the new section sheets",
+                              value=False, key="semi_move_ok")
+    if st.button(f"Generate / update workbooks for {len(chosen)} course(s)", type="primary",
+                 disabled=not chosen or not ok_move):
         with st.spinner("Creating and updating workbooks..."):
             try:
                 st.session_state["semi_log"] = semi.apply(cfg, res, chosen, term, group_col, int(weeks),
                                                           int(quizzes), remove_dropped=remove)
+                st.session_state["semi_changes"] = diffs
                 ui.mark_pending(*gitops.publishable_files(cfg))
             except Exception as e:  # noqa: BLE001
                 st.session_state["semi_log"] = [f"Import failed: {e}"]
@@ -592,6 +621,37 @@ def student_pins_section(cfg):
         st.rerun()
 
 
+def change_rows(d, remove_dropped: bool | None = None) -> list[dict]:
+    """One table of roster changes: who joined, who dropped, who changed section, whose name was corrected."""
+    rows = []
+    for x in d.added:
+        rows.append({"Change": "New student", "Student ID": x.get("Student ID", ""), "Full Name": x.get("Full Name", ""),
+                     "Details": f"Section {x.get('Section', '')}"})
+    for x in d.dropped:
+        what = ("row removed" if remove_dropped else "row kept (not removed)") if remove_dropped is not None \
+            else "no longer on the report"
+        rows.append({"Change": "Dropped", "Student ID": x.get("Student ID", ""), "Full Name": x.get("Full Name", ""),
+                     "Details": f"Section {x.get('Section', '')}, {what}"})
+    for x in d.section_changes:
+        rows.append({"Change": "Section change", "Student ID": x["Student ID"], "Full Name": x["Full Name"],
+                     "Details": f"{x['from']} -> {x['to']}"})
+    for x in d.name_changes:
+        rows.append({"Change": "Name correction", "Student ID": x.get("Student ID", ""),
+                     "Full Name": x.get("new", ""), "Details": f"was '{x.get('old', '')}'"})
+    return rows
+
+
+def show_changes(code: str, rows: list[dict], expanded: bool = True, title: str = "changes") -> None:
+    counts = {k: sum(1 for r in rows if r["Change"] == k)
+              for k in ("New student", "Dropped", "Section change", "Name correction")}
+    label = ", ".join(f"{v} {k.lower()}{'s' if v != 1 else ''}" for k, v in counts.items() if v) or "no changes"
+    with st.expander(f"{code}: {label}", expanded=expanded and bool(rows)):
+        if rows:
+            st.dataframe(pd.DataFrame(rows), hide_index=True, **ui.wide("dataframe"))
+        else:
+            st.caption(f"The workbooks of {code} already match the report.")
+
+
 def _roster_sync(cfg):
     st.caption("Upload the class roster exported from the school system (one file with a section column, or one "
              "file per section). The first upload creates every course-coded workbook with the template "
@@ -609,7 +669,7 @@ def _roster_sync(cfg):
     g1, g2 = st.columns([2, 1])
     group_col = g1.radio("Group students into section sheets by:", rmod.SECTION_COLUMNS,
                          index=rmod.SECTION_COLUMNS.index(saved_col), horizontal=True, key=f"ro_group_{code}",
-                         help="The university grade report has both a lecture 'Section' and a 'Lab Section' column. "
+                         help="The university grade report has both a lecture 'Section' (1, 2, ...) and a 'Lab Section' (900+) column. "
                               "The choice is saved with the course so later roster updates group students the same way.")
     only_course = g2.checkbox("Only import rows for this course", value=True, key=f"ro_only_{code}",
                               help="Uses the course-code column of the file when it has one.")
