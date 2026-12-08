@@ -389,8 +389,10 @@ def review_tab(cfg):
         handwritten = {u.get("id") for u in q["attendance"].get("unknown") or []}
         with st.container(border=True):
             st.markdown(f"**{len(nosig)} paper(s) from students who are not on the present list**")
-            st.caption("Without a signature the score is recorded as 0. If the student was in class (for example, "
-                       "they wrote their ID by hand on this section's sheet), mark them present.")
+            st.caption("Without a signature the student sees 0 ('signature missing'); the paper's score and feedback "
+                       "are kept hidden and count if you mark the student present later (Grade Revision -> "
+                       "Attendance). If the student was in class (for example, they wrote their ID by hand on this "
+                       "section's sheet), mark them present now.")
             for p in nosig:
                 sid = p["student_id"]
                 c1, c2 = st.columns([5, 1.2])

@@ -219,7 +219,7 @@ def term_archive_page(cfg):
                      key="ta_week")
     shown = [i for i in items if w == "All weeks" or i["week"] == w]
     st.dataframe(pd.DataFrame([{"File": i["file"], "Week": i["week"], "Section": i["section"],
-                                "Type": (i["type"] or "").capitalize(), "Quiz": i["quiz"] or "",
+                                "Type": (i["type"] or "").capitalize(), "Quiz": str(i["quiz"]) if i["quiz"] else "",
                                 "Pages": i["pages"], "Size (MB)": round(i["size_bytes"] / 1e6, 2),
                                 "Source file(s)": i["sources"], "Saved": i["archived_at"][:16].replace("T", " ")}
                                for i in shown]), **ui.wide("dataframe"), hide_index=True)

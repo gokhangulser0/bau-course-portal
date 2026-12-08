@@ -400,3 +400,16 @@ from All Sections, matched by Student ID (`excel_io.link_sections_to_all`):
 * Cross-section attendance (checked again): a student of 901 who attends the 902 session is written to 901 as
   present with the 902 score, whichever section is graded first; a later 901 run never overwrites that with an
   absence or an automatic 0.
+
+## 25. Attendance revision and held papers (8 Dec 2026)
+
+* Grade Revision now has two tabs: "Grades and feedback" (as before) and **Attendance**: course, section, week,
+  student → Present / Absent with a reason. Writes the attendance workbook cell (Week #n) and every database record
+  of that week (a record is added when none exists), logs to revision_log.json ("Attendance Week n").
+* **Held papers** (`qs_core/held.py`, `local/held_papers.json`, never published): when a graded paper belongs to a
+  student who is not on the present list (signature missing), the student still gets 0 with the "signature
+  missing" feedback, but the paper's real score and feedback are kept hidden. Marking that student present for
+  that week in Grade Revision → Attendance releases them: the score and feedback replace the 0 in the course
+  workbook and the database (through the normal revision path, with backups and a log entry).
+* "Look for held papers in earlier grading runs" fills the list from applied review queues of earlier runs, only for
+  students whose record still shows the missing-signature 0.

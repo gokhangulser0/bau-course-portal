@@ -160,3 +160,98 @@ def save(course: dict, item: Item, sid: str, score, feedback: str, reason: str =
 
 def history(course_code: str, limit: int = 20) -> list[dict]:
     return [e for e in reversed(read_json(LOG_FILE, [])) if e.get("course") == course_code][:limit]
+
+
+# ----------------------------------------------------------------------------- attendance
+ATT_MARKS = {"+": "Present", "-": "Absent"}
+
+
+def attendance_weeks(course: dict) -> list[int]:
+    return list(range(1, int(course.get("weeks") or 14) + 1))
+
+
+def current_attendance(course: dict, sid: str, week: int) -> dict:
+    """{"workbook": mark in the attendance workbook, "db": mark in the portal database, "rows": n records}."""
+    sid = clean_id(sid)
+    wb_mark = ""
+    at = course["workbooks"]["attendance"]
+    if os.path.exists(path(at)):
+        t = xio.read_table(at)
+        if not t.empty:
+            r = t[t["Student ID"].map(clean_id) == sid]
+            if not r.empty:
+                v = r.iloc[0].get(f"Week #{week}")
+                wb_mark = "" if is_blank(v) else str(v).strip()
+    db = dbio.read_records()
+    m = ((db["course_code"].astype(str).str.strip() == course["code"]) & (db["student_id"].map(clean_id) == sid)
+         & (db["week"].astype(str).str.strip() == f"Week {week}"))
+    marks = sorted({str(x).strip() for x in db.loc[m, "attendance"] if not is_blank(x)})
+    return {"workbook": wb_mark, "db": "+" if "+" in marks else (marks[0] if marks else ""), "rows": int(m.sum())}
+
+
+def set_attendance(course: dict, sid: str, week: int, mark: str, reason: str = "",
+                   student: dict | None = None) -> dict:
+    """Set one student's attendance for one week in the attendance workbook and the portal database.
+    Marking a student present releases any held paper of that week (score + feedback written to the course
+    workbook and the database). Returns {"files", "log", "released": [held entries]}."""
+    from . import held as heldmod
+    if mark not in ATT_MARKS:
+        raise ValueError("Attendance must be + (present) or - (absent).")
+    sid = clean_id(sid)
+    term, code = course.get("term"), course["code"]
+    at = course["workbooks"]["attendance"]
+    ensure_writable(DB_FILE, *([at] if os.path.exists(path(at)) else []))
+    before = current_attendance(course, sid, week)
+    files, log = [], []
+    if os.path.exists(path(at)):
+        r1 = xio.write_many(at, {f"Week #{week}": {sid: mark}}, term=term, course=code)
+        if r1["students"]:
+            files.append(at)
+            log.append(f"{at}: Week #{week} set to {mark}.")
+    db = dbio.read_records()
+    for c in ("attendance", "updated_at", "attended_section"):
+        db[c] = db[c].astype(object)
+    m = ((db["course_code"].astype(str).str.strip() == code) & (db["student_id"].map(clean_id) == sid)
+         & (db["week"].astype(str).str.strip() == f"Week {week}"))
+    if m.any():
+        db.loc[m, "attendance"] = mark
+        db.loc[m, "updated_at"] = now_iso()
+    else:
+        info = student or {}
+        db = pd.concat([db, pd.DataFrame([{
+            "student_id": sid, "full_name": info.get("Full Name", ""), "course_code": code,
+            "section": info.get("Section", ""), "week": f"Week {week}", "attendance": mark, "quiz_no": "No Quiz",
+            "quiz_score": None, "feedback": None, "attended_section": "", "updated_at": now_iso()}])],
+            ignore_index=True)
+    dbio.write(records=db, term=term)
+    touch_meta()
+    files.append(DB_FILE)
+    log.append(f"{DB_FILE}: Week {week} attendance set to {mark}.")
+    released = []
+    if mark == "+":
+        by_label = {i.label: i for i in items(course)}
+        for e in heldmod.for_student(code, sid, week):
+            item = by_label.get(e["item"])
+            if item is None:
+                continue
+            out = save(course, item, sid, e["score"], e["feedback"] if item.has_feedback else "",
+                       reason=f"Attendance confirmed for week {week}: held paper released. {reason}".strip())
+            files += [f for f in out["files"] if f not in files]
+            log.append(f"Held paper released: {e['item']} = {float(e['score']):g}.")
+            released.append(e)
+        if released:
+            heldmod.drop(released)
+        if not released:
+            fbs = " ".join(str(x) for x in db.loc[m, "feedback"] if not is_blank(x)) if m.any() else ""
+            if "Absent - 0 points." in fbs or "signature is missing" in fbs:
+                log.append("The record of this week still shows the 0 given for the absence; if the student took "
+                           "the quiz or experiment, enter the score in 'Grades and feedback'.")
+    elif before["db"] == "+" or before["workbook"] == "+":
+        log.append("The student's score for this week was not changed; revise it in Grades if needed.")
+    entry = {"at": now_iso(), "course": code, "item": f"Attendance Week {week}", "student_id": sid,
+             "old_score": before["db"] or before["workbook"] or None, "new_score": mark, "old_feedback": "",
+             "new_feedback": "", "reason": reason.strip(), "files": files}
+    hist = read_json(LOG_FILE, [])
+    hist.append(entry)
+    write_json(LOG_FILE, hist, backup=False)
+    return {"files": files, "log": log, "released": released}

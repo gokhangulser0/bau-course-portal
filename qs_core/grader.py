@@ -77,7 +77,8 @@ def target_absent_zero(course: dict, target: str) -> bool:
 
 
 def missing_signature_fb(target: str) -> str:
-    return f"Your attendance signature is missing, so your {what(target)} score is recorded as 0."
+    return (f"Your attendance signature is missing, so your {what(target)} score is recorded as 0. Your paper was "
+            f"received; ask your course assistant if you were in class.")
 
 
 def no_paper_fb(target: str) -> str:
@@ -520,8 +521,9 @@ def compute_flags(p: dict, roster: dict, section: str, low_conf: float, dup_ids:
         add("missing_pages", "warning", "This paper has fewer pages than expected (incomplete scan).")
     if present_ids is not None and sid and sid in roster and sid not in present_ids:
         add("no_signature", "warning", "A paper was found but the student is not on the present list. By policy "
-                                       "the score is recorded as 0 unless you mark the student present "
-                                       "(Mark present, above the papers table).")
+                                       "the student sees 0 unless you mark them present (Mark present, above the "
+                                       "papers table); the paper's score is kept hidden and counts if you mark them "
+                                       "present later in Grade Revision -> Attendance.")
     return flags
 
 
@@ -1100,6 +1102,13 @@ def apply_queue(queue: dict) -> dict:
         return None, "", None
 
     outcomes = {sid: outcome(sid) for sid in active}
+    # papers of students without a signature: the real score and feedback are kept hidden (held) until the
+    # instructor confirms the attendance (Grade Revision -> Attendance)
+    held_papers = {sid: {"score": results[sid]["score"], "feedback": results[sid]["feedback"],
+                         "section": roster.get(sid, {}).get("section", "")}
+                   for sid in active if quiz and processed and sid in results and sid not in present
+                   and sid not in exempt and results[sid].get("score") is not None}
+    summary["held"] = sorted(held_papers)
     for sid, (s_, _, kind) in outcomes.items():
         if kind == "absent":
             summary["absent_zeros"].append({"Student ID": sid, "Full Name": roster[sid]["name"],
@@ -1260,6 +1269,9 @@ def apply_queue(queue: dict) -> dict:
     touch_meta()
     summary["files"][DB_FILE] = {"cells": None, "students": summary["db"]["updated"] + summary["db"]["added"]}
 
+    if held_papers and item_col:
+        from . import held as heldmod
+        heldmod.add(code, week, item_col, item_file, target, held_papers, source=queue.get("id", ""))
     queue["status"] = "applied"
     queue["applied_at"] = now_iso()
     queue["apply_summary"] = summary
