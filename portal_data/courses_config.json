@@ -93,7 +93,7 @@
           "feedback": false
         }
       ],
-      "roster_section_column": "Section"
+      "roster_section_column": "Lab Section"
     },
     "MCH2015": {
       "code": "MCH2015",
@@ -137,7 +137,7 @@
           "feedback": false
         }
       ],
-      "roster_section_column": "Section",
+      "roster_section_column": "Lab Section",
       "attendance_policy": {
         "mode": "none",
         "max_absences": 4,
@@ -179,6 +179,7 @@
     "newest_first": true,
     "min_class_for_chart": 5,
     "announcement_feed_size": 5,
-    "backup_keep_per_file": 40
+    "backup_keep_per_file": 40,
+    "pin_required": false
   }
 }
