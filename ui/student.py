@@ -593,6 +593,9 @@ def render():
     section = next((s for cc, s, _ in enrol if cc == course), "")
     title = f" — {c['title']}" if c and c.get("title") else ""
     st.markdown(f"### Academic Status: `{course}`{title}")
+    if section:
+        st.markdown(f'<span class="chip chip-reg">Registered section: {esc(section)}</span>',
+                    unsafe_allow_html=True)
     rows = course_rows(df_db, sid, course)
     status_rows = status_df[(status_df["course_code"] == course) & (status_df["section"] == section)] \
         if section else pl.empty_status()

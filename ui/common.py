@@ -37,6 +37,8 @@ CSS = """
     .chip-noclass { background: rgba(255,193,7,0.22); border: 1px solid rgba(255,193,7,0.65); }
     .chip-exempt { background: rgba(89,161,79,0.14); border: 1px solid rgba(89,161,79,0.5); font-weight: 500; }
     .chip-visit { background: rgba(23,162,184,0.18); border: 1px solid rgba(23,162,184,0.55); font-weight: 500; }
+    .chip-reg { background: rgba(23,162,184,0.10); border: 1px solid rgba(23,162,184,0.45); font-weight: 500;
+                margin: 0 0 0.6rem; }
 
     .badge-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem;
                  font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; vertical-align: middle;
